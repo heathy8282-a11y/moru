@@ -69,7 +69,7 @@ function drawFurPath(pts, { width = 14, len = FEEL.furLength, shadow = true, sta
   ctx.lineCap = thick ? 'round' : 'butt';
   strokePath(pts, width, pal.core);
   ctx.lineCap = 'round';
-  const groups = newGroups(), gap = 1.7 * quality;
+  const groups = newGroups(), gap = (thick ? 2.1 : 1.7) * quality;
   let i = 0;
   for (const s of seg) {
     const nx = -(s.b.y - s.a.y) / s.l, ny = (s.b.x - s.a.x) / s.l;
@@ -90,12 +90,11 @@ function drawFurPath(pts, { width = 14, len = FEEL.furLength, shadow = true, sta
     return a;
   };
   const at = k => pts[clamp(k, 0, pts.length - 1)];
-  const a0 = start && cap(pts[0], at(2));
+  if (start) cap(pts[0], at(2));
   const a1 = end && cap(at(pts.length - 1), at(pts.length - 3));
   strokeHairs(groups);
   if (wire) {               // 끝에 살짝 나온 철사
-    const tip = (p, a) => strokePath([3, 13].map(d => ({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d })), 2.5, '#eef2f2');
-    if (start) tip(pts[0], a0);
+    const tip = (p, a) => strokePath((thick ? [width * 0.5 + 6, width * 0.5 + 18] : [3, 13]).map(d => ({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d })), 2.5, '#eef2f2');
     if (end) tip(at(pts.length - 1), a1);
   }
 }
@@ -112,46 +111,6 @@ function drawFurBall(x, y, rx, ry, len) {
     }
     strokeHairs(groups);
   }
-}
-
-/* ===== 감은 뭉치 (머리) ===== */
-const START = -0.6;         // 모루 끝의 시작 각도
-const coilR = (p, morph) => lerp(48, 5, morph) + lerp(9, 16, morph) * p / TAU;
-// q: 감긴 각도, dir: 방향, morph: 0이면 손가락에 감긴 모양, 1이면 속이 찬 모양
-function drawCoil({ q: end, dir = 1, morph = 1, sway = 0, kx = 1, ky = 1, shadow = true }) {
-  if (end <= 0.02) return;
-  const at = q => { const a = START + dir * q, r = coilR(q, morph); return { x: Math.cos(a) * r * kx, y: Math.sin(a) * r * ky }; };
-  const thick = lerp(15, 22, morph), len = FEEL.furLength * lerp(1, 1.45, morph);
-  ctx.lineCap = 'butt';
-  if (shadow) {
-    const rim = coilR(end, morph) + 7, hole = Math.max(0, coilR(0, morph) - 7);
-    ctx.save(); ctx.translate(4, 9); ctx.scale(kx, ky);
-    ctx.beginPath();
-    ctx.arc(0, 0, (rim + hole) / 2, START, START + dir * Math.min(end, TAU), dir < 0);
-    ctx.lineWidth = rim - hole; ctx.strokeStyle = 'rgba(30,60,50,.16)'; ctx.stroke();
-    ctx.restore();
-  }
-  for (let from = 0; from < end; from += TAU / 2) {
-    const to = Math.min(end, from + TAU / 2), pts = [];
-    for (let q = from; q < to; q += 0.1) pts.push(at(q));
-    pts.push(at(to));
-    strokePath(pts, thick, pal.core);
-    const groups = newGroups();
-    const step = 1.5 * quality / (48 + 9 * from / TAU);   // 바깥 바퀴도 털이 성기지 않게
-    for (let i = Math.ceil(from / step); i * step < to; i++) {
-      const q = i * step, a = START + dir * q, p = at(q), nx = Math.cos(a), ny = Math.sin(a);
-      for (let side = -1; side <= 1; side += 2) {
-        const h = hairs[(i * quality * 2 + (side > 0 ? 1 : 0)) % RN];
-        hair(groups, h, side, p.x, p.y, nx, ny, -ny * sway, nx * sway, len);
-      }
-    }
-    if (to === end) {
-      const e = at(to);
-      tuft(groups, e.x, e.y, START + dir * to + dir * Math.PI / 2, 0, 0, len);
-    }
-    strokeHairs(groups);
-  }
-  ctx.lineCap = 'round';
 }
 
 /* ===== 다 만든 부위는 한 번만 그려 두고 다시 씀 ===== */
@@ -175,7 +134,7 @@ function drawSprite(key, w, h, paint) {
 // 왼쪽 위는 밝게, 오른쪽 아래는 어둡게 해서 통통해 보이게 함
 function shade(r) {
   const g = ctx.createRadialGradient(-r * 0.35, -r * 0.45, r * 0.2, 0, 0, r * 1.15);
-  g.addColorStop(0, 'rgba(255,245,225,.16)'); g.addColorStop(0.55, 'rgba(255,245,225,0)'); g.addColorStop(1, 'rgba(50,20,30,.26)');
+  g.addColorStop(0, 'rgba(255,245,225,.1)'); g.addColorStop(0.55, 'rgba(255,245,225,0)'); g.addColorStop(1, 'rgba(50,20,30,.26)');
   ctx.save(); ctx.globalCompositeOperation = 'source-atop';
   ctx.fillStyle = g; ctx.fillRect(-400, -400, 800, 800); ctx.restore();
 }

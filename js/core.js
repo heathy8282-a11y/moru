@@ -2,17 +2,13 @@
 
 /* ===== 손맛 조절 (숫자만 바꿔 보세요) ===== */
 const FEEL = {
-  headLaps: 5,          // 머리를 몇 바퀴 감을지
-  bodyLaps: 4,          // 몸통을 몇 바퀴 감을지
-  twistTurns: 2,        // 꼬기를 몇 바퀴 돌릴지
+  twistTurns: 2,        // 귀와 팔다리를 몇 바퀴 돌릴지
   followSpeed: 22,      // 작을수록 모루가 더 늦게 따라옴
   followDamping: 0.62,  // 작을수록 더 출렁거림
-  releaseSpeed: 28,     // 손 뗐을 때 튕기는 빠르기
-  releaseDamping: 0.32, // 작을수록 오래 튕김
   furLength: 12,        // 잔털 길이
   furSway: 0.030,       // 잔털이 눕는 정도
-  perfect: 0.12,        // 가이드에서 평균 12% 이내
-  good: 0.25,           // 가이드에서 평균 25% 이내
+  pathPerfect: 13,      // 점선에서 평균 이만큼 안이면 Perfect
+  pathGood: 30,         // 점선에서 평균 이만큼 안이면 Good
   slowTime: 0.2,        // Perfect 슬로우 시간(초)
   slowRate: 0.22,       // 슬로우 중 속도
   vibrate: 20           // 한 단계 진동(밀리초)
@@ -33,7 +29,7 @@ let ctx = canvas.getContext('2d');   // 그림을 따로 저장할 때 잠시 �
 let doll;
 function newDoll(color = 'brown') {
   return {
-    color, earSize: [1, 1], headShape: 0, bodyShape: 0, limbs: [1, 1, 1, 1],
+    color, earLength: EAR.bear, limbs: [1, 1, 1, 1],
     face: defaultFace(), accessory: 'ribbon', keyring: true
   };
 }
@@ -175,12 +171,4 @@ function drawGrab(x, y) {
   const u = (time * 0.9) % 1;
   ctx.beginPath(); ctx.arc(x, y, 20 + u * 16, 0, TAU);
   ctx.lineWidth = 4; ctx.strokeStyle = `rgba(255,255,255,${1 - u})`; ctx.stroke();
-}
-// 빙글빙글 돌리라는 표시. t는 0~1 진행
-function drawTurnGuide(x, y, r, t) {
-  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
-  ctx.setLineDash([3, 13]); ctx.lineDashOffset = -time * 8;
-  ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.setLineDash([]);
-  ctx.beginPath(); ctx.arc(x, y, r, -TAU / 4, -TAU / 4 + TAU * clamp(t, 0, 1));
-  ctx.lineWidth = 8; ctx.strokeStyle = '#ffd84d'; ctx.stroke();
 }

@@ -1,22 +1,75 @@
 'use strict';
 
-/* ===== 곰 그리기: 곰 가운데가 (0,0) ===== */
-const HEAD = { x: 0, y: -75 }, NECK = { x: 0, y: 20 }, HIP = { x: 0, y: 136 };
-const EAR_D = 108, EAR_A = 0.72;
+/* ===== 모루 하나로 만든 인형: 인형 가운데가 (0,0) =====
+   process.md의 순서대로 앞 고리, 귀, 얼굴, 팔, 다리, 몸통이 한 줄로 이어짐 */
+const HEAD = { x: 0, y: -75 }, NECK = { x: 0, y: 24 }, HIP = { x: 0, y: 112 };
+const WIRE = 26;              // 모루 굵기
+const drawWire = (pts, options) => drawFurPath(pts, { width: WIRE, len: 13, thick: true, shadow: false, ...options });
 
-// 팔은 목에서, 다리는 골반에서 나옴. wire는 접기 전 길이
+/* ===== 머리: 손가락을 넣는 앞 고리 가운데가 (0,0) ===== */
+const LOOP_R = 46;
+const ringPoints = r => Array.from({ length: 41 }, (_, i) => ({ x: Math.sin(i / 40 * TAU) * r, y: -Math.cos(i / 40 * TAU) * r }));
+const drawLoop = () => drawSprite(`loop|${doll.color}`, 170, 170, () => drawWire(ringPoints(LOOP_R)));
+
+// 귀: 길면 토끼, 짧으면 곰. spin은 꼬는 동안 돌아간 각도
+const EAR = { bear: 62, min: 52, max: 135, rabbit: 82, x: 40, y: -38, a: 0.56 };
+const isRabbit = () => doll.earLength > EAR.rabbit;
+function earPoints(side, length, spin = 0) {
+  const g = 28 * Math.cos(spin), dx = Math.sin(EAR.a), dy = -Math.cos(EAR.a), pts = [];
+  const put = (u, v) => pts.push({ x: side * (EAR.x + dx * u - dy * v), y: EAR.y + dy * u + dx * v });
+  for (let u = 0; u < length; u += 6) put(u, g / 2);
+  for (let k = 0; k <= 10; k++) put(length + Math.sin(k / 10 * Math.PI) * Math.abs(g) / 2, Math.cos(k / 10 * Math.PI) * g / 2);
+  for (let u = length; u > 0; u -= 6) put(u, -g / 2);
+  return pts;
+}
+// 얼굴 두르기 길(오른쪽 모루): 위로 올려 앞으로 한 번 두르고, 뒤로 넘겨 귀 사이로 나와 앞 고리로
+const FACE_KNOTS = [[14, 64], [62, 42], [76, -4], [50, -46], [0, -56], [-50, -46], [-76, -4], [-56, 46], [-4, 68, 1], [40, 24, 1], [36, -40, 1], [12, -74], [10, -50], [9, -24]];
+const FACE_PATHS = [smoothPath(FACE_KNOTS, 1), smoothPath(FACE_KNOTS, -1)];
+
+// counts: 양쪽 모루를 길의 어디까지 둘렀는지, middle: 뒤쪽 다음에 그릴 것(귀, 손가락)
+function drawFaceWraps(counts, middle) {
+  const runs = FACE_PATHS.map((p, i) => pathRuns(p, counts[i]));
+  for (const r of runs) if (r[1]) drawWire(r[1].pts);
+  middle();
+  for (const r of runs) if (r[0]) drawWire(r[0].pts);
+  drawLoop();
+  for (const r of runs) if (r[2]) drawWire(r[2].pts);
+}
+function drawEar(i, spin = 0) {
+  drawWire(earPoints(i ? -1 : 1, doll.earLength, spin));
+}
+function drawHead() {
+  const mid = -70;
+  ctx.save(); ctx.translate(0, mid);
+  drawSprite(`head|${doll.color}|${doll.earLength.toFixed(0)}`, 330, 350, () => {
+    ctx.save(); ctx.translate(0, -mid);
+    drawFaceWraps([999, 999], () => { drawEar(0); drawEar(1); drawFurBall(0, 4, 74, 62, 14); });
+    for (const x of [9, -9]) drawWire([{ x, y: -40 }, { x, y: -10 }, { x, y: 14 }], { end: true });   // 앞 고리에 넣은 끝
+    ctx.translate(0, 4); shade(125 + Math.max(0, doll.earLength - EAR.bear) * 1.4);   // 긴 귀 끝이 어두워지지 않게
+    ctx.restore();
+  });
+  ctx.restore();
+}
+// 머리 아래로 늘어진 모루
+function hangPoints(x0, y0, x1, length) {
+  const pts = [];
+  for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push({ x: lerp(x0, x1, smooth(u)), y: y0 + length * u }); }
+  return pts;
+}
+
+/* ===== 팔다리: 팔은 목에서, 다리는 골반에서 나옴. wire는 접기 전 길이 ===== */
 const LIMBS = [
   { ...NECK, a: Math.PI - 0.42, wire: 200 }, { ...NECK, a: 0.42, wire: 200 },
-  { ...HIP, a: Math.PI - 1.08, wire: 184 }, { ...HIP, a: 1.08, wire: 184 }
+  { ...HIP, a: Math.PI - 1.08, wire: 180 }, { ...HIP, a: 1.08, wire: 180 }
 ].map(l => ({ ...l, dx: Math.cos(l.a), dy: Math.sin(l.a) }));
-// tip: 잡고 접는 자리가 등뼈에서 떨어진 거리. 접을수록 0에 가까워짐
-function limbPoints(i, tip) {
+// tip: 잡고 접는 자리가 몸에서 떨어진 거리. 접을수록 0에 가까워짐
+function limbPoints(i, tip, spin = 0) {
   const l = LIMBS[i], side = i % 2 ? 1 : -1, pts = [], f = (l.wire + tip) / 2;
-  const g = 17 * clamp((l.wire - f) / 14, 0, 1), m = g / 2 * smooth((l.wire - f) / 40);
+  const g = 22 * clamp((l.wire - f) / 14, 0, 1) * Math.cos(spin), m = g / 2 * smooth((l.wire - f) / 40);
   const put = (u, v) => pts.push({ x: l.x + l.dx * u - l.dy * v * side, y: l.y + l.dy * u + l.dx * v * side });
   for (let u = 0; u < f; u += 6) put(u, -m);
   put(f, -m);
-  for (let k = 1; k < 8 && g > 1; k++) put(f + Math.sin(k / 8 * Math.PI) * g / 2, -m + g / 2 - Math.cos(k / 8 * Math.PI) * g / 2);
+  for (let k = 1; k < 8 && Math.abs(g) > 1; k++) put(f + Math.sin(k / 8 * Math.PI) * Math.abs(g) / 2, -m + g / 2 - Math.cos(k / 8 * Math.PI) * g / 2);
   for (let u = f; u > tip; u -= 6) put(u, g - m);
   if (tip < f) put(tip, g - m);
   return pts;
@@ -31,81 +84,45 @@ function tailPoints(i, tip, from, length) {
   }
   return pts;
 }
-function drawLimb(i, tip, tail = 0, wire = false) {
-  const pts = limbPoints(i, tip);
+function drawLimb(i, tip, { tail = 0, spin = 0 } = {}) {
+  const pts = limbPoints(i, tip, spin);
   if (tail) pts.push(...tailPoints(i, tip, pts[pts.length - 1], tail));
-  drawFurPath(pts, { width: 18, len: 13, start: false, end: true, wire });
+  drawWire(pts, { shadow: true, end: !!tail, wire: !!tail });
 }
 const foldedTip = i => LIMBS[i].wire * (doll.limbs[i] - 1);
-// 목에서 내려온 한 가닥. t만큼 꼬이고 나머지는 다리 쪽으로 벌어짐
-function spinePoints(side, t, length) {
-  const full = HIP.y - NECK.y, h = full * t, lean = (Math.PI / 2 - LIMBS[3].a) * t, k = smooth(t * 5), pts = [];
-  for (let s = 0; s <= length; s += 4) {
-    const u = Math.min(s, h), over = Math.max(0, s - h);
-    pts.push({
-      x: side * lerp(12, 9 * Math.sin(u / full * Math.PI * 4) + Math.sin(lean) * over, k),
-      y: NECK.y + lerp(s, u + Math.cos(lean) * over, k)
-    });
-  }
-  return pts;
-}
-// 몸통을 감기 전의 뼈대. 만들고 있는 부분은 rest가 그림
-function drawSkeleton({ arms = true, spine = 1, rest }) {
-  if (arms) for (const i of [0, 1]) drawLimb(i, foldedTip(i));
-  if (spine) for (const side of [-1, 1]) drawFurPath(spinePoints(side, 1, (HIP.y - NECK.y) * spine), { start: false });
-  if (rest) rest();
+// 목에서 골반까지 내려온 두 가닥
+function drawTrunk() {
+  for (const x of [-12, 12]) drawWire([{ x, y: NECK.y - 8 }, { x: x * 1.2, y: 68 }, { x: x * 0.8, y: HIP.y + 4 }]);
 }
 
-/* ===== 몸통: 골반에서 목까지 쌓인 털 줄 ===== */
-const ROW_GAP = 104 / Math.max(1, FEEL.bodyLaps - 1);
-const rowY = n => 146 - ROW_GAP * n;
-const rowW = y => 54 * Math.sqrt(Math.max(0.1, 1 - ((y - 98) / 92) ** 2)) * (1 + doll.bodyShape);
-const ROW_BOW = 10;           // 앞쪽이 둥글게 처진 정도
-// 몸통 둘레의 한 점. 각도 0은 오른쪽, 아래쪽 반이 앞면
-const rowSpot = (p, a) => { const y = rowY(Math.min(p, FEEL.bodyLaps - 1)); return { x: Math.cos(a) * rowW(y), y: y + Math.sin(a) * ROW_BOW }; };
-// p: 감은 바퀴 수, dir: 도는 방향
-function drawBodyRows(p, dir = 1) {
-  for (let n = 0; n < FEEL.bodyLaps && n < p; n++) {
-    const t = clamp(p - n, 0, 1), front = dir > 0 ? t * 2 : t * 2 - 1;   // 앞면이 보이는 비율
-    if (front <= 0) continue;
-    const pts = [], to = Math.min(1, front) * Math.PI;
-    for (let a = 0; a < to; a += 0.08) pts.push(rowSpot(n, dir > 0 ? a : Math.PI - a));
-    pts.push(rowSpot(n, dir > 0 ? to : Math.PI - to));
-    drawFurPath(pts, { width: ROW_GAP, len: 15, shadow: false, end: true, thick: true });
-  }
+/* ===== 몸통: 뒤에서 어깨로 넘겨 앞을 비스듬히 지나 뒤로 한 번 ===== */
+const BODY_KNOTS = [[116, 2], [72, 22], [12, 64], [-40, 100], [-50, 110, 1], [-16, 122, 1], [36, 118, 1]];
+const BODY_PATHS = [smoothPath(BODY_KNOTS, 1), smoothPath(BODY_KNOTS, -1)];
+const bodyBack = side => smoothPath([[14, 100], [70, 60], [104, 26], [116, 2]], side);   // 등에서 어깨까지
+function drawTail(t = 1) {    // 남은 끝은 꼬리로
+  if (t > 0.05) drawWire(smoothPath([[16, 118], [52, 134], [lerp(52, 88, t), lerp(134, 136, t)], [lerp(52, 108, t), lerp(134, 118, t)]]), { end: true });
 }
-
-function earRing(size) {
-  const r = 20 * size, pts = [];
-  for (let i = 0; i <= 40; i++) pts.push({ x: Math.cos(i / 40 * TAU) * r, y: Math.sin(i / 40 * TAU) * r });
-  return pts;
-}
-// 머리 가운데 기준으로 귀를 그림. d는 머리에서 떨어진 거리
-function drawEars(d) {
-  for (const i of [0, 1]) {
-    const s = doll.earSize[i], a = (i ? 1 : -1) * EAR_A;
-    ctx.save(); ctx.translate(Math.sin(a) * d, -Math.cos(a) * d);
-    drawSprite(`ear|${doll.color}|${s.toFixed(2)}`, 110, 110, () => { drawFurPath(earRing(s), { width: 18, len: 14, shadow: false, start: false }); shade(48); });
-    ctx.restore();
-  }
-}
-
-function drawHead() {
-  drawEars(EAR_D);
-  const k = doll.headShape;
-  drawSprite(`head|${doll.color}|${k.toFixed(3)}`, 270, 270, () => {
-    drawCoil({ q: FEEL.headLaps * TAU, kx: 1 + k, ky: 1 - k, shadow: false });
-    shade(112);
-  });
+// 다 감은 쪽은 어깨에 바짝 당겨 붙임
+const pullTight = p => { const over = Math.max(0, Math.abs(p.x) - 46); return { x: Math.sign(p.x) * (Math.abs(p.x) - over * 0.85), y: p.y + over * 0.25 }; };
+// counts: 양쪽 모루를 어디까지 감았는지, rest: 손에 들린 모루 그리기(뒤쪽인지)
+function drawBodyWraps(counts, { tail = 0, rest = () => {}, shadow = false } = {}) {
+  const runs = BODY_PATHS.map((p, i) => pathRuns(p, counts[i]));
+  drawTail(tail);
+  BODY_PATHS.forEach((p, i) => { if (counts[i] < 999) drawWire(bodyBack(i ? -1 : 1)); });
+  for (const r of runs) if (r[1]) drawWire(r[1].pts);
+  rest(true);
+  LIMBS.forEach((_, i) => drawWire(limbPoints(i, foldedTip(i)), { shadow }));
+  drawTrunk();
+  const full = clamp((counts[0] + counts[1]) / (BODY_PATHS[0].length * 2), 0, 1);
+  if (full > 0.1) drawFurBall(0, 74, 56 * full, 54 * full, 14);   // 감을수록 도톰해짐
+  runs.forEach((r, i) => { if (r[0]) drawWire(counts[i] < 999 ? r[0].pts : r[0].pts.map(pullTight)); });
+  rest(false);
 }
 function drawBody() {
   const mid = 110;
   ctx.save(); ctx.translate(0, mid);
-  drawSprite(`body|${doll.color}|${doll.bodyShape.toFixed(3)}|${doll.limbs.map(v => v.toFixed(2))}`, 330, 330, () => {
-    ctx.save(); ctx.translate(0, -mid);
-    LIMBS.forEach((_, i) => drawFurPath(limbPoints(i, foldedTip(i)), { width: 18, len: 13, shadow: false, start: false }));
-    drawBodyRows(FEEL.bodyLaps);
-    ctx.restore(); shade(185);
+  drawSprite(`body|${doll.color}|${doll.limbs.map(v => v.toFixed(2))}`, 330, 330, () => {
+    ctx.save(); ctx.translate(0, -mid); drawBodyWraps([999, 999], { tail: 1 }); ctx.restore(); shade(185);
   });
   ctx.restore();
 }
@@ -174,7 +191,7 @@ function drawAccessory(name) {
   ctx.restore();
 }
 function drawKeyring() {
-  ctx.save(); ctx.translate(0, HEAD.y - 104);
+  ctx.save(); ctx.translate(0, HEAD.y - 106);
   for (const [w, c] of [[7, '#8d7433'], [4, '#f0d485']]) {
     ctx.lineWidth = w; ctx.strokeStyle = c;
     ctx.beginPath(); ctx.ellipse(0, 2, 5, 10, 0, 0, TAU); ctx.stroke();
