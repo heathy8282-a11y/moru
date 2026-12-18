@@ -47,15 +47,16 @@ function hair(groups, h, side, x, y, nx, ny, sx, sy, len) {
     x + vx * L - ny * lean + sx * h.flex, y + vy * L + nx * lean + sy * h.flex]);
 }
 // 잘린 끝이 맨살로 보이지 않게 둥글게 털을 두름
-function tuft(groups, x, y, angle, sx, sy, len) {
+function tuft(groups, x, y, angle, sx, sy, len, r = 0) {
   for (let j = 0; j < 26; j++) {
     const a = angle + (j / 25 - 0.5) * 3.2;
-    hair(groups, hairs[j * 7], 1, x, y, Math.cos(a), Math.sin(a), sx, sy, len);
+    hair(groups, hairs[j * 7], 1, x + Math.cos(a) * r, y + Math.sin(a) * r, Math.cos(a), Math.sin(a), sx, sy, len);
   }
 }
 
 // 선(점 목록)을 털 모루로 그림. 점에 sx, sy가 있으면 그만큼 털이 누움
-function drawFurPath(pts, { width = 14, len = FEEL.furLength, shadow = true, start = true, end = false, wire = false } = {}) {
+// thick: 굵은 줄일 때 끝을 둥글게 하고 가장자리에도 털을 심음
+function drawFurPath(pts, { width = 14, len = FEEL.furLength, shadow = true, start = true, end = false, wire = false, thick = false } = {}) {
   let total = 0;
   const seg = [];
   for (let i = 1; i < pts.length; i++) {
@@ -65,7 +66,7 @@ function drawFurPath(pts, { width = 14, len = FEEL.furLength, shadow = true, sta
   }
   if (total < 5) return;
   if (shadow) strokePath(pts, width + 3, 'rgba(30,60,50,.15)', 4, 9);
-  ctx.lineCap = 'butt';
+  ctx.lineCap = thick ? 'round' : 'butt';
   strokePath(pts, width, pal.core);
   ctx.lineCap = 'round';
   const groups = newGroups(), gap = 1.7 * quality;
@@ -75,13 +76,17 @@ function drawFurPath(pts, { width = 14, len = FEEL.furLength, shadow = true, sta
     for (; i * gap < s.from + s.l; i++) {
       const u = (i * gap - s.from) / s.l, x = lerp(s.a.x, s.b.x, u), y = lerp(s.a.y, s.b.y, u);
       const sx = lerp(s.a.sx || 0, s.b.sx || 0, u), sy = lerp(s.a.sy || 0, s.b.sy || 0, u);
-      for (let side = -1; side <= 1; side += 2)
-        hair(groups, hairs[(i * quality * 2 + (side > 0 ? 1 : 0)) % RN], side, x, y, nx, ny, sx, sy, len);
+      for (let side = -1; side <= 1; side += 2) {
+        const n = i * quality * 2 + (side > 0 ? 1 : 0);
+        hair(groups, hairs[n % RN], side, x, y, nx, ny, sx, sy, len);
+        if (thick) hair(groups, hairs[(n + 999) % RN], side, x + nx * side * width * 0.3, y + ny * side * width * 0.3, nx, ny, sx, sy, len);
+      }
     }
   }
   const cap = (p, q) => {
     const a = Math.atan2(p.y - q.y, p.x - q.x);
     tuft(groups, p.x, p.y, a, p.sx || 0, p.sy || 0, len);
+    if (thick) tuft(groups, p.x, p.y, a, 0, 0, len, width * 0.35);
     return a;
   };
   const at = k => pts[clamp(k, 0, pts.length - 1)];
@@ -109,7 +114,7 @@ function drawFurBall(x, y, rx, ry, len) {
   }
 }
 
-/* ===== 감은 뭉치 (머리와 몸통) ===== */
+/* ===== 감은 뭉치 (머리) ===== */
 const START = -0.6;         // 모루 끝의 시작 각도
 const coilR = (p, morph) => lerp(48, 5, morph) + lerp(9, 16, morph) * p / TAU;
 // q: 감긴 각도, dir: 방향, morph: 0이면 손가락에 감긴 모양, 1이면 속이 찬 모양

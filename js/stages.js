@@ -40,15 +40,15 @@ const colorStage = {
 
 /* ===== 1. 귀: 반 접기 → 꼬기 → 고리 두 개 ===== */
 const earStage = (() => {
-  const HALF = 170, STEM = 44, TAIL = HALF - STEM, MID = { x: 0, y: 85 }, JOIN = { x: 0, y: MID.y - STEM };
+  const HALF = 170, EXTRA = 90, STEM = 44, TAIL = HALF - STEM, MID = { x: 0, y: 85 }, JOIN = { x: 0, y: MID.y - STEM };
   const UP = 1.5;             // 다 접었을 때의 각도
   let phase, fold, foldTo, twist, loops, size, grabbed, results;
-  const view = () => ({ y: area.cy, s: Math.min(1, area.h / 330) });
+  const view = () => { const s = Math.min(0.9, area.h / 350); return { y: area.cy + 25 * s, s }; };
 
-  // 가운데에서 한쪽 끝까지의 점
+  // 가운데에서 한쪽 끝까지의 점. HALF가 잡는 자리이고 그 뒤로 남은 모루가 이어짐
   function foldPts(side, angle) {
     const pts = []; let x = 0, y = 0;
-    for (let s = 0; s <= HALF; s += 5) {
+    for (let s = 0; s <= HALF + EXTRA; s += 5) {
       pts.push({ x: MID.x + side * x, y: MID.y - y });
       const a = angle * smooth(s / 34);
       x += Math.cos(a) * 5; y += Math.sin(a) * 5;
@@ -75,9 +75,18 @@ const earStage = (() => {
     }
     return pts;
   }
+  // 고리를 만들고 남은 모루는 아래로 늘어짐
+  function restPts(side, t, from) {
+    const a0 = lerp(0.6, -0.85, t) + TAU * 0.97 * t, pts = []; let { x, y } = from;
+    for (let s = 5; s <= EXTRA + 25 * t; s += 5) {
+      const a = lerp(a0, Math.PI - 0.12, smooth(s / lerp(90, 22, t)) * smooth(t * 3));
+      x += side * Math.sin(a) * 5; y -= Math.cos(a) * 5; pts.push({ x, y });
+    }
+    return pts;
+  }
   const tipOf = pts => pts[pts.length - 1];
   const stemPts = side => twistPts(side, 1).filter((_, i) => i * 5 <= STEM + 2);
-  const tips = () => [-1, 1].map((s, i) => tipOf(phase === 'fold' ? foldPts(s, fold) : loopPts(s, loops[i], size[i])));
+  const tips = () => [-1, 1].map((s, i) => phase === 'fold' ? foldPts(s, fold)[HALF / 5] : tipOf( loopPts(s, loops[i], size[i])));
   function mark(result) {
     const v = view(); results.push(result); setDots(results, 4);
     praise(result, results.length - 1, 0, v.y, 60);
@@ -86,7 +95,7 @@ const earStage = (() => {
     title: '귀 만들기',
     enter() {
       phase = 'fold'; fold = foldTo = 0; twist = createTwist(); loops = [0, 0]; size = [1, 1]; grabbed = -1; results = [];
-      setDots(results, 4); setMsg('모루 끝을 위로 올려 반 접어요');
+      setDots(results, 4); setMsg('긴 모루 하나를 위로 올려 반 접어요');
     },
     down(w) {
       const p = toLocal(w, view());
@@ -94,14 +103,14 @@ const earStage = (() => {
       if (phase === 'done') return false;
       const near = tips().map((t, i) => phase === 'loop' && loops[i] === 1 ? Infinity : dist(t, p));
       grabbed = near[0] < near[1] ? 0 : 1;
-      if (near[grabbed] > 75) { grabbed = -1; setMsg('반짝이는 모루 끝을 잡아 주세요'); return false; }
+      if (near[grabbed] > 75) { grabbed = -1; setMsg('반짝이는 곳을 잡아 주세요'); return false; }
       return true;
     },
     move(w) {
       const p = toLocal(w, view());
       if (phase === 'twist') {
         twist.move(p, 0, JOIN.y);
-        if (twist.t === 1) { phase = 'loop'; mark('good'); setMsg('끝을 둥글게 내려 귀를 만들어요'); }
+        if (twist.t === 1) { phase = 'loop'; mark('good'); setMsg('반짝이는 곳을 둥글게 내려요'); }
         return;
       }
       if (grabbed < 0) return;
@@ -153,8 +162,11 @@ const earStage = (() => {
           let pts;
           if (phase === 'fold') pts = foldPts(side, fold);
           else if (phase === 'twist') pts = twist.t ? twistPts(side, twist.t) : foldPts(side, fold);
-          else pts = [...stemPts(side), ...loopPts(side, loops[i], size[i])];
-          drawFurPath(pts, { start: false, end: true, wire: phase !== 'done' && loops[i] < 1 });
+          else {
+            const loop = loopPts(side, loops[i], size[i]);
+            pts = [...stemPts(side), ...loop, ...restPts(side, loops[i], tipOf(loop))];
+          }
+          drawFurPath(pts, { start: false, end: true, wire: true });
         }
         if (grabbed < 0 && (phase === 'fold' || phase === 'loop'))
           tips().forEach((t, i) => { if (loops[i] < 1) drawGrab(t.x, t.y); });
@@ -163,127 +175,172 @@ const earStage = (() => {
   };
 })();
 
-/* ===== 2·3. 머리와 몸통 감기 ===== */
-const headStage = createWind({
-  title: '머리 감기', laps: FEEL.headLaps, ...HEAD_K, ears: true, doneText: '동그란 머리 완성!', save: v => { doll.headShape = v; }
-});
-const bodyStage = createWind({
-  title: '몸통 감기', laps: FEEL.bodyLaps, ...BODY_K, ears: false, doneText: '통통한 몸통 완성!', save: v => { doll.bodyShape = v; }
-});
+/* ===== 3·4. 팔과 다리: 남은 두 가닥을 접기 ===== */
+// 머리 아래로 이어서 만드는 동안의 자리와 크기
+const boneView = () => { const s = Math.min(0.82, area.h / 530); return { y: area.cy - 50 * s, s }; };
+function drawHeadOnTop() { ctx.save(); ctx.translate(HEAD.x, HEAD.y); drawHead(); ctx.restore(); }
 
-/* ===== 4. 팔다리 접기 ===== */
-const limbStage = (() => {
-  let tip, want, done, grabbed, results;
-  const view = () => { const s = Math.min(0.92, area.h / 340); return { y: area.cy - 48 * s, s }; };
+// pair: 접을 LIMBS 번호 두 개, spine: 접기 전에 등뼈부터 꼴지
+function createFold({ title, pair, spine, foldText, doneText }) {
+  const TWIST_AT = { x: 0, y: 90 };
+  let phase, twist, tip, want, done, grabbed, results;
+  const total = spine ? 3 : 2;
   const spot = i => ({ x: LIMBS[i].x + LIMBS[i].dx * tip[i], y: LIMBS[i].y + LIMBS[i].dy * tip[i] });
+  function mark(result, p) {
+    const v = boneView(); results.push(result); setDots(results, total);
+    praise(result, results.length - 1, p.x * v.s, v.y + p.y * v.s, 20);
+  }
   function finish(i) {
-    const v = view(), off = Math.abs(want[i]), result = off < 8 ? 'perfect' : 'good';
+    const result = Math.abs(want[i]) < 8 ? 'perfect' : 'good';
     done[i] = true; grabbed = -1;
-    doll.limbs[i] = clamp((LIMB_WIRE + want[i]) / 2 / LIMB_FOLD, 0.9, 1.1);
-    results.push(result); setDots(results, 4);
-    const s = spot(i); praise(result, results.length - 1, s.x * v.s, v.y + s.y * v.s, 20);
-    if (results.length === 4) { setMsg('팔다리 완성!'); chime([784, 988, 1175]); later(1.2, nextStage); }
-    else setMsg('나머지도 안쪽으로 접어요');
+    doll.limbs[i] = clamp(1 + want[i] / LIMBS[i].wire, 0.9, 1.1);
+    mark(result, spot(i));
+    if (results.length === total) { phase = 'done'; setMsg(doneText); chime([784, 988, 1175]); later(1.4, nextStage); }
+    else setMsg('반대쪽도 똑같이 접어요');
   }
   return {
-    title: '팔다리 접기',
+    title,
     enter() {
-      tip = LIMBS.map(() => LIMB_WIRE); want = [...tip]; done = LIMBS.map(() => false); grabbed = -1; results = [];
-      setDots(results, 4); setMsg('모루 끝을 몸통까지 접어요');
+      phase = spine ? 'twist' : 'fold'; twist = createTwist(); grabbed = -1; results = [];
+      tip = LIMBS.map(l => l.wire); want = [...tip]; done = LIMBS.map(() => false);
+      setDots(results, total); setMsg(spine ? '두 가닥을 빙글빙글 돌려 꼬아요' : foldText);
     },
     down(w) {
-      const p = toLocal(w, view()); let min = 70;
+      if (phase === 'done') return false;
+      if (phase === 'twist') { twist.down(); this.move(w); return true; }
+      const p = toLocal(w, boneView()); let min = 85;
       grabbed = -1;
-      LIMBS.forEach((_, i) => { const d = dist(spot(i), p); if (!done[i] && d < min) { min = d; grabbed = i; } });
-      if (grabbed < 0) { if (results.length < 4) setMsg('반짝이는 모루 끝을 잡아 주세요'); return false; }
+      for (const i of pair) { const d = dist(spot(i), p); if (!done[i] && d < min) { min = d; grabbed = i; } }
+      if (grabbed < 0) { setMsg('반짝이는 곳을 잡아 주세요'); return false; }
       return true;
     },
     move(w) {
+      const p = toLocal(w, boneView());
+      if (phase === 'twist') {
+        twist.move(p, TWIST_AT.x, TWIST_AT.y);
+        if (twist.t === 1) { phase = 'fold'; mark('good', TWIST_AT); setMsg(foldText); }
+        return;
+      }
       if (grabbed < 0) return;
-      const p = toLocal(w, view()), l = LIMBS[grabbed];
-      want[grabbed] = clamp((p.x - l.x) * l.dx + (p.y - l.y) * l.dy, -12, LIMB_WIRE);
+      const l = LIMBS[grabbed];
+      want[grabbed] = clamp((p.x - l.x) * l.dx + (p.y - l.y) * l.dy, -12, l.wire);
       if (want[grabbed] <= -12) finish(grabbed);
     },
-    up() {                    // 몸통 가까이에서 손을 떼면 완성, 아니면 그대로 멈춤
-      if (grabbed >= 0 && want[grabbed] < 24) finish(grabbed);
+    up() {                    // 등뼈 가까이에서 손을 떼면 완성, 아니면 그대로 멈춤
+      if (grabbed >= 0 && want[grabbed] < 26) finish(grabbed);
       grabbed = -1;
     },
     step(dt) { tip = tip.map((t, i) => t + (want[i] - t) * Math.min(1, dt * 26)); },
     draw() {
-      inView(view(), () => {
-        LIMBS.forEach((l, i) => {
-          drawFurPath(limbPoints(i, (LIMB_WIRE + tip[i]) / 2, tip[i]), { width: 17, len: 13, start: false, end: true, wire: !done[i] });
-        });
-        drawBody(false);
-        LIMBS.forEach((l, i) => {
-          if (done[i]) return;
+      inView(boneView(), () => {
+        if (phase === 'twist') drawTurnGuide(TWIST_AT.x, TWIST_AT.y, 105, twist.t);
+        drawSkeleton({ arms: spine, spine: spine && phase !== 'twist' ? 1 : 0, rest() {
+          if (phase === 'twist') {
+            for (const side of [-1, 1]) drawFurPath(spinePoints(side, twist.t, 280), { start: false, end: true, wire: true });
+            return;
+          }
+          for (const i of pair) {   // 팔은 두 가닥 다, 다리는 오른쪽 가닥만 길게 남음
+            const k = 1 - clamp(tip[i] / LIMBS[i].wire, 0, 1);
+            const tail = !spine ? lerp(70, 245, k) : i === 3 ? lerp(20, 120, k) : 0;
+            drawLimb(i, tip[i], tail, tail > 0 || !done[i]);
+          }
+        } });
+        drawHeadOnTop();
+        if (phase !== 'fold') return;
+        for (const i of pair) {
+          if (done[i]) continue;
           const s = spot(i);
           if (i === grabbed) {  // 여기까지 접으라는 표시
-            ctx.beginPath(); ctx.arc(l.x, l.y, 20, 0, TAU);
+            ctx.beginPath(); ctx.arc(LIMBS[i].x, LIMBS[i].y, 24, 0, TAU);
             ctx.setLineDash([3, 10]); ctx.lineWidth = 5; ctx.strokeStyle = want[i] < 8 ? '#ffe27a' : '#fff'; ctx.stroke(); ctx.setLineDash([]);
           } else if (grabbed < 0) drawGrab(s.x, s.y);
-        });
+        }
       });
     }
   };
-})();
+}
+const armStage = createFold({
+  title: '팔 접기', pair: [0, 1], spine: false, foldText: '반짝이는 곳을 목까지 접어요', doneText: '팔 완성! 아직 모루가 남았어요'
+});
+const legStage = createFold({
+  title: '다리 접기', pair: [2, 3], spine: true, foldText: '반짝이는 곳을 골반까지 접어요', doneText: '다리 완성! 한 가닥이 남았어요'
+});
 
-/* ===== 5. 머리와 몸통 연결 ===== */
-const joinStage = (() => {
-  let phase, off, to, grip, held, twist, pop, popV;
-  const NECK = { x: 0, y: 22 };
-  const view = () => { const s = Math.min(0.95, area.h / 540); return { y: area.cy + 30 * s, s }; };
+/* ===== 5. 몸통: 남은 한 가닥을 등뼈 둘레에 감기 ===== */
+const wrapStage = (() => {
+  const RX = 138, RY = 64;
+  let playing, held, pointer, laps, A, tip, pop, popV, shape;
+  const turns = () => Math.abs(A) / TAU;
+  const centerY = p => lerp(rowY(0), rowY(FEEL.bodyLaps - 1), clamp(p / FEEL.bodyLaps, 0, 1));
+  const guide = a => ({ x: Math.cos(a) * RX, y: centerY(turns()) + Math.sin(a) * RY });
   return {
-    title: '머리와 몸통 연결',
+    title: '몸통 감기',
     enter() {
-      phase = 'drag'; off = { x: -72, y: -78 }; to = { ...off }; held = false; twist = createTwist(); pop = popV = 0;
-      setDots([], 2); setMsg('머리를 몸통 위로 끌어요');
+      laps = createLaps(FEEL.bodyLaps); playing = true; held = false; A = 0; pop = popV = shape = 0;
+      doll.bodyShape = 0; tip = guide(0); pointer = tip;
+      setMsg('남은 끝을 잡고 몸에 둘러 감아요');
     },
     down(w) {
-      const p = toLocal(w, view());
-      if (phase === 'done') return false;
-      if (phase === 'drag') {
-        if (dist(p, { x: HEAD.x + off.x, y: HEAD.y + off.y }) > 130) return false;
-        grip = { x: p.x - off.x, y: p.y - off.y };
-      } else twist.down();
-      held = true; this.move(w);
+      const p = toLocal(w, boneView());
+      if (!playing) return false;
+      if (dist(p, tip) > 85) { setMsg('반짝이는 모루 끝을 잡아 주세요'); return false; }
+      held = true; this.move(w); setMsg('몸 앞뒤로 빙글빙글 돌려요');
       return true;
     },
     move(w) {
-      const p = toLocal(w, view()), v = view();
-      if (phase === 'drag') {
-        to = { x: clamp(p.x - grip.x, -150, 150), y: clamp(p.y - grip.y, -110, 60) };
-        if (Math.hypot(to.x, to.y) < 26) {
-          phase = 'twist'; to = { x: 0, y: 0 }; popV = -2; twist.down();
-          setDots(['good'], 2); praise('done', 1, 0, 0, 0);
-          setMsg('목을 빙글빙글 돌려 고정해요');
-        }
-      } else if (phase === 'twist') {
-        twist.move(p, NECK.x, NECK.y);
-        if (twist.t === 1) {
-          phase = 'done'; popV = -3;
-          setDots(['good', 'perfect'], 2); praise('perfect', 3, 0, v.y, 90);
-          setMsg('튼튼하게 연결했어요!'); later(1.3, nextStage);
-        }
+      pointer = toLocal(w, boneView());
+      if (!playing) return;
+      const x = pointer.x / RX, y = (pointer.y - centerY(turns())) / RY, r = Math.hypot(x, y);
+      if (r < 0.25) return;
+      laps.track(Math.atan2(y, x) + START, () => Math.abs(r - 1));
+    },
+    up() { held = false; laps.near = 0; if (playing) setMsg('모루 끝을 잡고 이어서 감아요'); },
+    step(dt) {
+      A += (laps.angle - START - A) * Math.min(1, dt * FEEL.followSpeed);
+      const to = held ? pointer : playing ? guide(A) : rowSpot(FEEL.bodyLaps - 1, A), k = Math.min(1, dt * 26);
+      tip = { x: lerp(tip.x, to.x, k), y: lerp(tip.y, to.y, k) };
+      popV += (-pop * 900 - popV * 17) * dt; pop += popV * dt;
+      doll.bodyShape += (shape - doll.bodyShape) * Math.min(1, dt * 8);
+      if (!playing) return;
+      const result = laps.settle(Math.abs(A));
+      if (result) {
+        const v = boneView(); popV -= 2.4;
+        praise(result, laps.judged.length - 1, 0, v.y + centerY(turns()) * v.s, 55);
+      }
+      if (laps.finished) {
+        playing = held = false; laps.near = 0; laps.angle = A + START; shape = laps.squash;
+        setMsg('모루 하나로 몸까지 완성!'); chime([784, 988, 1175, 1568]);
+        later(1.7, () => { doll.bodyShape = shape; nextStage(); });
       }
     },
-    up() { held = false; },
-    step(dt) {
-      const k = Math.min(1, dt * 26);
-      off.x += (to.x - off.x) * k; off.y += (to.y - off.y) * k;
-      popV += (-pop * 900 - popV * 17) * dt; pop += popV * dt;
-    },
     draw() {
-      inView(view(), () => {
-        drawShadow();
-        ctx.scale(1 - pop, 1 + pop);
-        const neck = [];        // 연결할 때 꼬는 모루 줄기
-        for (let i = 0; i <= 10; i++) neck.push({ x: off.x * 0.9 * (1 - i / 10), y: lerp(HEAD.y + off.y + 70, 40, i / 10) });
-        drawFurPath(neck, { width: 12, shadow: false });
-        const rot = phase === 'drag' ? off.x * 0.002 : phase === 'twist' ? Math.sin(twist.angle) * 0.14 : 0;
-        drawBear({ face: [], dx: off.x, dy: off.y, rot });
-        if (phase === 'drag' && !held) drawGrab(HEAD.x + off.x, HEAD.y + off.y);
-        if (phase === 'twist') drawTurnGuide(NECK.x, NECK.y, 105, twist.t);
+      const p = turns(), behind = Math.sin(A) < 0;
+      const ring = (from, to) => {
+        if (!playing) return;
+        ctx.beginPath(); ctx.ellipse(0, centerY(p), RX, RY, 0, from, to);
+        ctx.setLineDash([3, 13]); ctx.lineWidth = laps.near ? 6 : 5; ctx.strokeStyle = laps.near === 2 ? '#ffe27a' : '#fff';
+        ctx.stroke(); ctx.setLineDash([]);
+      };
+      const strand = () => {
+        const c = rowSpot(Math.floor(p), A), k = clamp(p * 8, 0, 1), pts = [];
+        const from = { x: lerp(HIP.x, c.x, k), y: lerp(HIP.y, c.y, k) };
+        for (let i = 0; i <= 12; i++) {
+          const u = i / 12;
+          pts.push({ x: lerp(tip.x, from.x, u), y: lerp(tip.y, from.y, u) + Math.sin(u * Math.PI) * 9 });
+        }
+        drawFurPath(pts, { wire: playing });
+      };
+      inView(boneView(), () => {
+        ring(Math.PI, TAU);
+        if (behind) strand();
+        ctx.save(); ctx.translate(0, 92); ctx.scale(1 - pop, 1 + pop); ctx.translate(0, -92);
+        drawSkeleton({ rest() { drawLimb(2, foldedTip(2)); drawLimb(3, foldedTip(3)); } });
+        drawBodyRows(p, A < 0 ? -1 : 1);
+        ctx.restore();
+        if (!behind && playing) strand();
+        drawHeadOnTop();
+        ring(0, Math.PI);
+        if (playing && !held) drawGrab(tip.x, tip.y);
       });
     }
   };

@@ -1,27 +1,78 @@
 'use strict';
 
 /* ===== 곰 그리기: 곰 가운데가 (0,0) ===== */
-const HEAD = { x: 0, y: -75 }, BODY = { x: 0, y: 85 };
-const HEAD_K = { kx: 1, ky: 1 }, BODY_K = { kx: 0.9, ky: 1.12 };
+const HEAD = { x: 0, y: -75 }, NECK = { x: 0, y: 20 }, HIP = { x: 0, y: 136 };
 const EAR_D = 108, EAR_A = 0.72;
 
-// 팔다리: 몸통 가운데를 (0,0)으로 본 시작점과 방향
-const LIMB_WIRE = 120, LIMB_FOLD = LIMB_WIRE / 2;
+// 팔은 목에서, 다리는 골반에서 나옴. wire는 접기 전 길이
 const LIMBS = [
-  { x: -62, y: -32, a: Math.PI - 0.42 }, { x: 62, y: -32, a: 0.42 },
-  { x: -38, y: 66, a: Math.PI - 1.28 }, { x: 38, y: 66, a: 1.28 }
+  { ...NECK, a: Math.PI - 0.42, wire: 200 }, { ...NECK, a: 0.42, wire: 200 },
+  { ...HIP, a: Math.PI - 1.08, wire: 184 }, { ...HIP, a: 1.08, wire: 184 }
 ].map(l => ({ ...l, dx: Math.cos(l.a), dy: Math.sin(l.a) }));
-// f: 접힌 자리까지의 길이. tip: 되돌아온 끝의 위치
-function limbPoints(i, f, tip) {
-  const l = LIMBS[i], side = i % 2 ? 1 : -1, pts = [];
-  const g = 17 * clamp((LIMB_WIRE - f) / 14, 0, 1), m = g / 2 * smooth((LIMB_WIRE - f) / 40);
+// tip: 잡고 접는 자리가 등뼈에서 떨어진 거리. 접을수록 0에 가까워짐
+function limbPoints(i, tip) {
+  const l = LIMBS[i], side = i % 2 ? 1 : -1, pts = [], f = (l.wire + tip) / 2;
+  const g = 17 * clamp((l.wire - f) / 14, 0, 1), m = g / 2 * smooth((l.wire - f) / 40);
   const put = (u, v) => pts.push({ x: l.x + l.dx * u - l.dy * v * side, y: l.y + l.dy * u + l.dx * v * side });
-  for (let u = -22; u < f; u += 6) put(u, -m);
+  for (let u = 0; u < f; u += 6) put(u, -m);
   put(f, -m);
   for (let k = 1; k < 8 && g > 1; k++) put(f + Math.sin(k / 8 * Math.PI) * g / 2, -m + g / 2 - Math.cos(k / 8 * Math.PI) * g / 2);
   for (let u = f; u > tip; u -= 6) put(u, g - m);
   if (tip < f) put(tip, g - m);
   return pts;
+}
+// 접고 남은 모루: 잡은 자리에서 이어져 아래로 늘어짐
+function tailPoints(i, tip, from, length) {
+  const l = LIMBS[i], a0 = lerp(l.a, Math.PI / 2, smooth((l.wire - tip) / l.wire * 2)), pts = [];
+  let { x, y } = from;
+  for (let s = 5; s <= length; s += 5) {
+    const a = lerp(a0, Math.PI / 2, smooth(s / 60));
+    x += Math.cos(a) * 5; y += Math.sin(a) * 5; pts.push({ x, y });
+  }
+  return pts;
+}
+function drawLimb(i, tip, tail = 0, wire = false) {
+  const pts = limbPoints(i, tip);
+  if (tail) pts.push(...tailPoints(i, tip, pts[pts.length - 1], tail));
+  drawFurPath(pts, { width: 18, len: 13, start: false, end: true, wire });
+}
+const foldedTip = i => LIMBS[i].wire * (doll.limbs[i] - 1);
+// 목에서 내려온 한 가닥. t만큼 꼬이고 나머지는 다리 쪽으로 벌어짐
+function spinePoints(side, t, length) {
+  const full = HIP.y - NECK.y, h = full * t, lean = (Math.PI / 2 - LIMBS[3].a) * t, k = smooth(t * 5), pts = [];
+  for (let s = 0; s <= length; s += 4) {
+    const u = Math.min(s, h), over = Math.max(0, s - h);
+    pts.push({
+      x: side * lerp(12, 9 * Math.sin(u / full * Math.PI * 4) + Math.sin(lean) * over, k),
+      y: NECK.y + lerp(s, u + Math.cos(lean) * over, k)
+    });
+  }
+  return pts;
+}
+// 몸통을 감기 전의 뼈대. 만들고 있는 부분은 rest가 그림
+function drawSkeleton({ arms = true, spine = 1, rest }) {
+  if (arms) for (const i of [0, 1]) drawLimb(i, foldedTip(i));
+  if (spine) for (const side of [-1, 1]) drawFurPath(spinePoints(side, 1, (HIP.y - NECK.y) * spine), { start: false });
+  if (rest) rest();
+}
+
+/* ===== 몸통: 골반에서 목까지 쌓인 털 줄 ===== */
+const ROW_GAP = 104 / Math.max(1, FEEL.bodyLaps - 1);
+const rowY = n => 146 - ROW_GAP * n;
+const rowW = y => 54 * Math.sqrt(Math.max(0.1, 1 - ((y - 98) / 92) ** 2)) * (1 + doll.bodyShape);
+const ROW_BOW = 10;           // 앞쪽이 둥글게 처진 정도
+// 몸통 둘레의 한 점. 각도 0은 오른쪽, 아래쪽 반이 앞면
+const rowSpot = (p, a) => { const y = rowY(Math.min(p, FEEL.bodyLaps - 1)); return { x: Math.cos(a) * rowW(y), y: y + Math.sin(a) * ROW_BOW }; };
+// p: 감은 바퀴 수, dir: 도는 방향
+function drawBodyRows(p, dir = 1) {
+  for (let n = 0; n < FEEL.bodyLaps && n < p; n++) {
+    const t = clamp(p - n, 0, 1), front = dir > 0 ? t * 2 : t * 2 - 1;   // 앞면이 보이는 비율
+    if (front <= 0) continue;
+    const pts = [], to = Math.min(1, front) * Math.PI;
+    for (let a = 0; a < to; a += 0.08) pts.push(rowSpot(n, dir > 0 ? a : Math.PI - a));
+    pts.push(rowSpot(n, dir > 0 ? to : Math.PI - to));
+    drawFurPath(pts, { width: ROW_GAP, len: 15, shadow: false, end: true, thick: true });
+  }
 }
 
 function earRing(size) {
@@ -47,13 +98,16 @@ function drawHead() {
     shade(112);
   });
 }
-function drawBody(limbs = true) {
-  const k = doll.bodyShape, sizes = limbs ? doll.limbs : [];
-  drawSprite(`body|${doll.color}|${k.toFixed(3)}|${sizes.map(s => s.toFixed(2))}`, 330, 350, () => {
-    sizes.forEach((s, i) => drawFurPath(limbPoints(i, LIMB_FOLD * s, -14), { width: 19, len: 14, shadow: false, start: false }));
-    drawCoil({ q: FEEL.bodyLaps * TAU, kx: BODY_K.kx * (1 + k), ky: BODY_K.ky * (1 - k), shadow: false });
-    shade(185);
+function drawBody() {
+  const mid = 110;
+  ctx.save(); ctx.translate(0, mid);
+  drawSprite(`body|${doll.color}|${doll.bodyShape.toFixed(3)}|${doll.limbs.map(v => v.toFixed(2))}`, 330, 330, () => {
+    ctx.save(); ctx.translate(0, -mid);
+    LIMBS.forEach((_, i) => drawFurPath(limbPoints(i, foldedTip(i)), { width: 18, len: 13, shadow: false, start: false }));
+    drawBodyRows(FEEL.bodyLaps);
+    ctx.restore(); shade(185);
   });
+  ctx.restore();
 }
 
 /* ===== 얼굴 부품 ===== */
@@ -133,14 +187,13 @@ function drawShadow() {
   ctx.beginPath(); ctx.ellipse(6, 228, 92, 13, 0, 0, TAU);
   ctx.fillStyle = 'rgba(30,60,50,.17)'; ctx.fill();
 }
-// face: 그릴 얼굴 부품, dx·dy·rot: 머리만 따로 움직일 때
-function drawBear({ face = FACE_PARTS, accessory = 'none', keyring = false, dx = 0, dy = 0, rot = 0 } = {}) {
-  ctx.save(); ctx.translate(BODY.x, BODY.y); drawBody(); ctx.restore();
+function drawBear({ accessory = 'none', keyring = false } = {}) {
+  drawBody();
   if (keyring) drawKeyring();
   if (accessory === 'scarf') drawAccessory(accessory);   // 머리 밑에 둘러야 떠 보이지 않음
-  ctx.save(); ctx.translate(HEAD.x + dx, HEAD.y + dy); ctx.rotate(rot);
+  ctx.save(); ctx.translate(HEAD.x, HEAD.y);
   drawHead();
-  for (const n of FACE_PARTS) if (face.includes(n)) drawFacePart(n, doll.face[n].x, doll.face[n].y);
+  for (const n of FACE_PARTS) drawFacePart(n, doll.face[n].x, doll.face[n].y);
   ctx.restore();
   if (accessory !== 'scarf') drawAccessory(accessory);
 }

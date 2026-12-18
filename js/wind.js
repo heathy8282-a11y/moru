@@ -1,48 +1,72 @@
 'use strict';
 
-/* ===== 손가락에 감기: 머리와 몸통에 함께 씀 ===== */
-const NODES = 15;
-function createWind({ title, laps, kx, ky, ears, doneText, save }) {
+/* ===== 바퀴 세기와 판정: 머리와 몸통 감기에 함께 씀 ===== */
+function createLaps(laps) {
   const TOTAL = laps * TAU;
-  let playing, held, pointer;
-  let A, AV, P;               // 감긴 각도, 그 속도, 손가락이 돌린 각도
-  let samples, judged;        // 바퀴별 오차, 판정
-  let nodes, pop, popV, sway, swayV, morph, near;
+  let samples = [], judged = [];
+  const show = () => setDots(judged, laps);
+  show();
+  return {
+    angle: START, near: 0, judged,
+    // errAt(진행한 각도)는 안내선에서 벗어난 비율
+    track(to, errAt) {
+      const before = Math.abs(this.angle - START);
+      this.angle = clamp(this.angle + wrap(to - this.angle), START - TOTAL - 0.3, START + TOTAL + 0.3);
+      const now = Math.abs(this.angle - START), lap = Math.floor(now / TAU), moved = now - before, err = errAt(now);
+      this.near = err < FEEL.perfect ? 2 : err < FEEL.good ? 1 : 0;
+      if (moved > 0 && lap < laps) {
+        const s = samples[lap] || (samples[lap] = { w: 0, e: 0 });
+        s.w += moved; s.e += err * moved;
+      } else if (moved < 0) {
+        samples.length = Math.min(samples.length, lap + 1);
+      }
+    },
+    // 새로 한 바퀴가 끝났으면 판정을, 아니면 null을 돌려줌
+    settle(p) {
+      while (judged.length && p < judged.length * TAU - 1.2) { judged.pop(); show(); }
+      if (judged.length >= laps || p < (judged.length + 1) * TAU - 0.03) return null;
+      const s = samples[judged.length], err = s && s.w ? s.e / s.w : 1;
+      const result = err <= FEEL.perfect ? 'perfect' : err <= FEEL.good ? 'good' : 'done';
+      judged.push(result); show();
+      return result;
+    },
+    get finished() { return judged.length === laps; },
+    // 많이 벗어나도 10%까지만 모양이 달라짐
+    get squash() {
+      const list = samples.filter(s => s && s.w), err = list.reduce((t, s) => t + s.e / s.w, 0) / (list.length || 1);
+      return clamp((err - FEEL.perfect) * 0.35, 0, 0.1);
+    }
+  };
+}
+
+/* ===== 2. 머리: 두 가닥 중 하나를 손가락에 감기 ===== */
+const headStage = (() => {
+  const NODES = 15, TOTAL = FEEL.headLaps * TAU;
+  let playing, held, pointer, laps;
+  let A, AV;                  // 감긴 각도, 그 속도
+  let nodes, pop, popV, sway, swayV, morph;
 
   const progress = () => Math.abs(A - START);
   const guideR = p => 112 + 36 * clamp(p / TOTAL, 0, 1);
   const R = p => coilR(p, morph);
-  const spot = (a, r) => ({ x: Math.cos(a) * r * kx, y: Math.sin(a) * r * ky });
-  const radius = p => Math.hypot(p.x / kx, p.y / ky);   // 타원을 원으로 펴서 잰 거리
-  const showDots = () => setDots(judged, laps);
+  const spot = (a, r) => ({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+  const radius = p => Math.hypot(p.x, p.y);
 
   function enter() {
-    A = P = START; AV = 0;
-    samples = []; judged = []; playing = true; held = false; pointer = { x: 0, y: 0 };
-    pop = popV = sway = swayV = morph = 0; near = 0;
+    laps = createLaps(FEEL.headLaps);
+    A = START; AV = 0; playing = true; held = false; pointer = { x: 0, y: 0 };
+    pop = popV = sway = swayV = morph = 0;
     nodes = Array.from({ length: NODES }, (_, i) => ({
       ...spot(START, lerp(48, guideR(0), i / (NODES - 1))), vx: 0, vy: 0, sx: 0, sy: 0, svx: 0, svy: 0
     }));
-    showDots();
-    setMsg('모루 끝을 잡고 동그랗게 돌려요');
+    setMsg('한 가닥을 잡고 동그랗게 돌려요');
   }
 
   function move(p) {
     pointer = p;
     const r = radius(p);
     if (!playing || r < 22) return;   // 한가운데는 각도가 불안정해서 건너뜀
-    const before = Math.abs(P - START);
-    P += wrap(Math.atan2(p.y / ky, p.x / kx) - P);
-    P = clamp(P, START - TOTAL - 0.3, START + TOTAL + 0.3);
-    const now = Math.abs(P - START), lap = Math.floor(now / TAU), moved = now - before;
-    const g = guideR(now), err = Math.abs(r - g) / g;
-    near = err < FEEL.perfect ? 2 : err < FEEL.good ? 1 : 0;
-    if (moved > 0 && lap < laps) {
-      const s = samples[lap] || (samples[lap] = { w: 0, e: 0 });
-      s.w += moved; s.e += err * moved;
-    } else if (moved < 0) {
-      samples.length = Math.min(samples.length, lap + 1);
-    }
+    laps.track(Math.atan2(p.y, p.x), now => Math.abs(r - guideR(now)) / guideR(now));
   }
   function down(p) {
     if (!playing) return false;
@@ -52,25 +76,16 @@ function createWind({ title, laps, kx, ky, ears, doneText, save }) {
     return true;
   }
   function up() {
-    held = false; near = 0; popV += 1.6;
+    held = false; laps.near = 0; popV += 1.6;
     if (playing) setMsg('모루 끝을 잡고 이어서 감아요');
   }
-
-  function finishLap() {
-    const n = judged.length, s = samples[n], err = s && s.w ? s.e / s.w : 1;
-    const result = err <= FEEL.perfect ? 'perfect' : err <= FEEL.good ? 'good' : 'done';
-    judged.push(result); showDots();
-    popV -= 3.4;              // 진동이 없는 폰에서도 느껴지는 "꾹"
-    praise(result, n, 0, 0, R(progress()));
-  }
   function finishAll() {
-    playing = held = false; near = 0;
-    P = A; AV = 0; popV += 2.5;
-    const list = samples.filter(s => s && s.w), err = list.reduce((t, s) => t + s.e / s.w, 0) / (list.length || 1);
-    save(clamp((err - FEEL.perfect) * 0.35, 0, 0.1));   // 많이 벗어나도 10%까지만 납작해짐
-    setMsg(doneText);
+    playing = held = false; laps.near = 0;
+    laps.angle = A; AV = 0; popV += 2.5;
+    doll.headShape = laps.squash;
+    setMsg('머리 완성! 두 가닥이 남았어요');
     chime([784, 988, 1175, 1568]);
-    later(1.7, nextStage);
+    later(1.9, nextStage);
   }
 
   // 모루가 감긴 뭉치에서 떨어져 나오는 지점
@@ -82,7 +97,7 @@ function createWind({ title, laps, kx, ky, ears, doneText, save }) {
 
   function step(dt) {
     const w = FEEL.followSpeed;
-    AV += ((P - A) * w * w - 2 * 0.8 * w * AV) * dt;
+    AV += ((laps.angle - A) * w * w - 2 * 0.8 * w * AV) * dt;
     A += AV * dt;
 
     // 끝부분: 손가락(또는 쉬는 자리)을 스프링으로 따라감
@@ -124,10 +139,12 @@ function createWind({ title, laps, kx, ky, ears, doneText, save }) {
     popV += (-pop * 900 - popV * 17) * dt; pop += popV * dt;
 
     if (playing) {
-      const p = progress();
-      while (judged.length && p < judged.length * TAU - 1.2) { judged.pop(); showDots(); }
-      if (judged.length < laps && p >= (judged.length + 1) * TAU - 0.03) finishLap();
-      if (judged.length === laps) finishAll();
+      const result = laps.settle(progress());
+      if (result) {
+        popV -= 3.4;          // 진동이 없는 폰에서도 느껴지는 "꾹"
+        praise(result, laps.judged.length - 1, 0, 0, R(progress()));
+      }
+      if (laps.finished) finishAll();
     } else {
       morph += (1 - morph) * Math.min(1, dt * 5);
     }
@@ -157,23 +174,34 @@ function createWind({ title, laps, kx, ky, ears, doneText, save }) {
     ctx.restore();
   }
 
+  // 감지 않은 가닥은 뒤에서 기다리고, 다 감으면 두 가닥이 나란히 늘어짐
+  function drawWaiting() {
+    const strand = (x0, y0, x1, y1) => {
+      const pts = [];
+      for (let i = 0; i <= 16; i++) { const u = i / 16; pts.push({ x: lerp(x0, x1, u) + Math.sin(u * 3) * 5, y: lerp(y0, y1, u) }); }
+      drawFurPath(pts, { start: false, end: true, wire: true });
+    };
+    strand(lerp(-28, -12, morph), lerp(30, 80, morph), lerp(-92, -14, morph), 205);
+    if (morph > 0.1) strand(12, 80, 14, lerp(90, 205, morph));
+  }
+
   function draw() {
-    const c = contact(), tip = nodes[NODES - 1];
-    if (ears) drawEars(lerp(R(c.q) + 34, EAR_D, morph));
+    const c = contact(), tip = nodes[NODES - 1], near = laps.near;
+    drawWaiting();
+    drawEars(lerp(R(c.q) + 34, EAR_D, morph));
     drawFinger();
     if (playing) {
-      const g = guideR(Math.abs(P - START));
-      ctx.beginPath(); ctx.ellipse(0, 0, g * kx, g * ky, 0, 0, TAU);
+      ctx.beginPath(); ctx.arc(0, 0, guideR(Math.abs(laps.angle - START)), 0, TAU);
       ctx.setLineDash([3, 13]); ctx.lineDashOffset = -time * 8;
       ctx.lineWidth = near ? 6 : 5;
       ctx.strokeStyle = near === 2 ? '#ffe27a' : '#fff';
       ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.save(); ctx.scale(1 + pop, 1 + pop);
-    drawCoil({ q: c.q, dir: c.dir, morph, sway, kx, ky });
+    drawCoil({ q: c.q, dir: c.dir, morph, sway });
     ctx.restore();
     drawFurPath([...nodes].reverse(), { wire: playing });
     if (playing && !held) drawGrab(tip.x, tip.y);
   }
-  return { title, enter, down, move, up, step, draw };
-}
+  return { title: '머리 감기', enter, down, move, up, step, draw };
+})();
