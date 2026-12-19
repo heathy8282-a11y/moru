@@ -14,6 +14,8 @@ const FEEL = {
   vibrate: 20           // 한 단계 진동(밀리초)
 };
 
+const CAN_SAVE_IMAGE = true;   // 이미지 저장이 막힌 곳에 올릴 때만 false
+
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;

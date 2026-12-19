@@ -13,6 +13,12 @@
   <h1><span id="title"></span><small id="count"></small></h1>
   <div class="dots" id="dots" role="img"></div>
 </div>
+<button id="shelf" hidden>
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 5h18v5H3zM5 10v9.5h14V10M10 14h4"/>
+  </svg>
+  <span id="shelfCount"></span>
+</button>
 <button id="sound" aria-label="소리" aria-pressed="true">
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/>
@@ -27,11 +33,24 @@
   <button id="alt" hidden></button>
 </div>
 
+<dialog id="box" aria-labelledby="boxTitle">
+  <header><h2 id="boxTitle">보관함</h2><button id="boxClose">닫기</button></header>
+  <p id="boxNote" aria-live="polite"></p>
+  <div id="boxList"></div>
+  <div id="boxOne" hidden>
+    <div id="boxPic"></div>
+    <button id="boxSave">이미지 저장</button>
+    <button id="boxBack">목록으로</button>
+    <button id="boxDelete">지우기</button>
+  </div>
+</dialog>
+
 <script src="js/core.js"></script>
 <script src="js/fur.js"></script>
 <script src="js/moves.js"></script>
 <script src="js/bear.js"></script>
 <script src="js/stages.js"></script>
+<script src="js/shelf.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

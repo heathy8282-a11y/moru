@@ -15,6 +15,7 @@ function openStage(n) {
   if (n === 0) doll = newDoll(doll && doll.color);
   pal = COLORS[doll.color];
   setOptions([]); setGo(''); setDots([], 0); $('alt').hidden = true;
+  $('shelf').hidden = n > 0 && n < STAGES.length - 1;   // 만드는 중에는 숨김
   $('title').textContent = stage.title;
   $('count').textContent = n > 0 && n < STAGES.length - 1 ? `${n}/${STAGES.length - 2}` : '';
   measureArea();
@@ -44,7 +45,7 @@ function release() {
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
   canvas.addEventListener(type, e => { if (e.pointerId === pointerId) release(); });
 addEventListener('blur', release);
-document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (!shelf.isOpen()) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -83,7 +84,7 @@ function frame(now) {
   const raw = last ? (now - last) / 1000 : 0;
   const real = Math.min(raw, 0.05);
   last = now; time += real;
-  if (raw < 0.2) avg = lerp(avg, raw * 1000, 0.04);
+  if (raw < 0.2 && !shelf.isOpen()) avg = lerp(avg, raw * 1000, 0.04);
   sinceChange += real;
   if (avg > 23 && quality < 3 && sinceChange > 1.5) { quality++; sinceChange = 0; }
 
@@ -99,7 +100,7 @@ function frame(now) {
   sparks = sparks.filter(s => s.life > 0);
   for (const l of labels) l.age += real;
   labels = labels.filter(l => l.age < 0.95);
-  draw();
+  if (!shelf.isOpen()) draw();
   requestAnimationFrame(frame);
 }
 openStage(0);

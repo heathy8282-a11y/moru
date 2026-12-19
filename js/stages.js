@@ -487,49 +487,18 @@ const decoStage = {
 
 /* ===== 완성 ===== */
 const doneStage = (() => {
-  let tilt, tiltV, squash, squashV, saving;
+  let tilt, tiltV, squash, squashV;
   const bear = () => { drawShadow(); drawBear({ accessory: doll.accessory, keyring: doll.keyring }); };
-  function picture() {
-    const c = document.createElement('canvas'), keep = ctx;
-    c.width = 1080; c.height = 1350;
-    ctx = c.getContext('2d');
-    ctx.fillStyle = '#a9cfc4'; ctx.fillRect(0, 0, 1080, 1350);
-    ctx.lineCap = ctx.lineJoin = 'round';
-    const v = fitDoll(1200 / 2.5); ctx.translate(540, 675); ctx.scale(2.5, 2.5);
-    ctx.translate(0, v.y); ctx.scale(v.s, v.s);
-    bear();
-    ctx = keep;
-    return new Promise(done => c.toBlob(done, 'image/png'));
-  }
-  async function saveImage() {
-    if (saving) return;
-    saving = true;
-    try {
-      const blob = await picture();
-      if (!blob) throw new Error('no image');
-      const file = new File([blob], 'moru-doll.png', { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); return; }
-        catch (e) { if (e.name === 'AbortError') return; }   // 공유 창을 닫은 경우
-      }
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = file.name;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      if (stage === doneStage) setMsg('이미지를 저장했어요');
-    } catch (e) {
-      if (stage === doneStage) setMsg('저장하지 못했어요. 다시 눌러 주세요');
-    } finally { saving = false; }
-  }
   return {
     get title() { return isRabbit() ? '모루 토끼 완성!' : '모루 곰 완성!'; },
     enter() {
-      tilt = squash = tiltV = 0; squashV = -3; saving = false;
-      setMsg('인형을 톡톡 건드려 보세요'); setGo('이미지 저장');
-      $('alt').textContent = '다시 만들기'; $('alt').hidden = false;
+      tilt = squash = tiltV = 0; squashV = -3;
+      setMsg(shelf.keep(doll) ? '보관함에 쏙! 톡톡 건드려 보세요' : '인형을 톡톡 건드려 보세요');
+      if (CAN_SAVE_IMAGE) setGo('이미지 저장');
+      $('alt').textContent = '하나 더 만들기'; $('alt').hidden = false;
       chime([784, 988, 1175, 1568]); burst(0, area.cy, 120, 50);
     },
-    go: saveImage,
+    go: () => saveImage(doll, text => { if (stage === doneStage) setMsg(text); }),
     alt: () => goStage(0),
     down(w) {
       const p = toLocal(w, dollView());
