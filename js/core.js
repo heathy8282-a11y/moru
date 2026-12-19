@@ -30,12 +30,12 @@ let doll;
 function newDoll(color = 'brown') {
   return {
     color, earLength: EAR.bear, limbs: [1, 1, 1, 1],
-    face: defaultFace(), eyes: 'doll', accessory: 'ribbon', keyring: true
+    face: defaultFace(), eyes: 'doll', nose: 'black', accessory: 'ribbon', keyring: true
   };
 }
 // 머리 가운데를 (0,0)으로 본 자리
 function defaultFace() {
-  return { muzzle: { x: 0, y: 32 }, eyeL: { x: -36, y: -8 }, eyeR: { x: 36, y: -8 }, nose: { x: 0, y: 18 } };
+  return { eyeL: { x: -36, y: -8 }, eyeR: { x: 36, y: -8 }, nose: { x: 0, y: 18 } };
 }
 
 /* ===== 화면: 가운데가 (0,0), 가로 390 기준 ===== */

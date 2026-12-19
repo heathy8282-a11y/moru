@@ -152,22 +152,18 @@ function drawButtonEye({ base, rim, hole }) {
   for (const [x, y] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { ctx.beginPath(); ctx.arc(x, y, 1.7, 0, TAU); ctx.fillStyle = hole; ctx.fill(); }
   ctx.beginPath(); ctx.arc(0, 0, 10.4, TAU * 0.54, TAU * 0.7); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.stroke();
 }
-const FACE_PARTS = ['muzzle', 'eyeL', 'eyeR', 'nose'];
+const NOSES = {
+  pink:  { name: '분홍 코', base: '#f58fa8', rim: '#b9506c' },
+  black: { name: '검정 코', base: '#2b2123', rim: '#130d0e' }
+};
+const FACE_PARTS = ['eyeL', 'eyeR', 'nose'];
 function drawFacePart(name, x, y) {
   ctx.save(); ctx.translate(x, y);
-  if (name === 'muzzle') {
-    const tan = doll.color === 'cream';
-    drawSprite(`muzzle|${tan}`, 110, 100, () => {
-      const keep = pal; pal = tan ? MUZZLE_TAN : MUZZLE;
-      drawFurBall(0, 0, 33, 25, 10);
-      pal = keep; shade(46);
-    });
-  } else if (name === 'nose') {
-    ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, 15);
-    ctx.moveTo(-9, 18); ctx.quadraticCurveTo(-3, 22, 0, 15); ctx.quadraticCurveTo(3, 22, 9, 18);
-    ctx.lineWidth = 2.6; ctx.strokeStyle = '#4a2c20'; ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(0, 0, 12, 8.5, 0, 0, TAU); ctx.fillStyle = '#33201a'; ctx.fill();
-    ctx.beginPath(); ctx.ellipse(-4, -3, 3.6, 2, -0.4, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fill();
+  if (name === 'nose') {
+    const { base, rim } = NOSES[doll.nose];
+    ctx.beginPath(); ctx.ellipse(0, 0, 13, 9.5, 0, 0, TAU); ctx.fillStyle = base; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = doll.color === 'black' && doll.nose === 'black' ? '#a59daa' : rim; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-4.5, -3.4, 3.8, 2.1, -0.4, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fill();
   } else if (doll.eyes !== 'doll') {
     drawButtonEye(EYES[doll.eyes]);
   } else {

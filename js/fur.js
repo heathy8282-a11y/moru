@@ -9,9 +9,6 @@ const COLORS = {
   sky:   { name: '하늘', core: '#4f8fc4', fur: ['#3f7db3', '#63a3d8', '#8cc0ea', '#bfe0f8'] },
   black: { name: '검정', core: '#29262b', fur: ['#1d1b1e', '#2f2c32', '#464149', '#625c66'] }
 };
-const MUZZLE = { core: '#f0dfc2', fur: ['#dcc49d', '#efdcbb', '#fbeed6', '#fffaf0'] };
-// 크림색 곰은 같은 색 주둥이가 안 보여서 진한 색을 씀
-const MUZZLE_TAN = { core: '#b98554', fur: ['#a87446', '#bf8a59', '#d2a06f', '#e3b98c'] };
 let pal = COLORS.brown;
 
 // 털마다 길이와 각도가 다르도록 미리 뽑아 둔 값

@@ -378,29 +378,34 @@ const legStage = createFold({
 /* ===== 얼굴 붙이기 ===== */
 const faceStage = (() => {
   const LIFT = 42;            // 손가락에 가리지 않게 위로 띄우는 높이
-  const REACH = { muzzle: 62, eyeL: 88, eyeR: 88, nose: 84 };
-  const NAMES = { muzzle: '주둥이', eyeL: '눈', eyeR: '눈', nose: '코' };
+  const REACH = { eyeL: 88, eyeR: 88, nose: 84 };
+  const NAMES = { eyeL: '눈', eyeR: '눈', nose: '코' };
   let parts, grabbed, lift;
   const view = () => {        // 귀 끝부터 턱까지 보이게 함
     const top = EAR.y - Math.cos(EAR.a) * (doll.earLength + 40) - 8, bottom = 100, room = area.h - 90;
     const s = Math.min(1.1, room / (bottom - top)); return { y: area.bottom - 90 - room / 2 - (top + bottom) / 2 * s, s };
   };
-  const tray = i => toLocal({ x: [-105, -30, 25, 95][i], y: area.bottom - 40 }, view());
+  const tray = i => toLocal({ x: [-75, 0, 75][i], y: area.bottom - 40 }, view());
   const missing = () => FACE_PARTS.filter(n => !parts[n].on);
   function refresh() {
     const left = missing();
-    setDots(FACE_PARTS.map(n => parts[n].on ? 'good' : ''), 4);
+    setDots(FACE_PARTS.map(n => parts[n].on ? 'good' : ''), FACE_PARTS.length);
     setGo(left.length ? '알아서 붙이기' : '다음');
-    setMsg(left.length ? `${NAMES[left[0]]}${left[0] === 'nose' || left[0] === 'muzzle' ? '를' : '을'} 끌어 붙여요` : '마음에 들 때까지 옮겨 보세요');
+    setMsg(left.length ? `${NAMES[left[0]]}${left[0] === 'nose' ? '를' : '을'} 끌어 붙여요` : '마음에 들 때까지 옮겨 보세요');
   }
   return {
     title: '얼굴 붙이기', view,
     enter() {
       grabbed = null; lift = 0; parts = {};
-      setGo('알아서 붙이기'); setMsg('눈을 고르고 끌어 붙여요'); setDots([], 4);
-      setOptions(Object.entries(EYES).map(([key, e]) => ({
-        label: e.name, color: eyeSwatch(e), on: () => doll.eyes === key, pick: () => { doll.eyes = key; }
-      })));
+      setGo('알아서 붙이기'); setMsg('눈과 코를 골라 끌어 붙여요'); setDots([], FACE_PARTS.length);
+      setOptions([
+        ...Object.entries(EYES).map(([key, e]) => ({
+          label: e.name, color: eyeSwatch(e), on: () => doll.eyes === key, pick: () => { doll.eyes = key; }
+        })),
+        ...Object.entries(NOSES).map(([key, n]) => ({
+          label: n.name, on: () => doll.nose === key, pick: () => { doll.nose = key; }
+        }))
+      ]);
       areaDirty = true; measureArea();
       FACE_PARTS.forEach((n, i) => { const t = tray(i); parts[n] = { on: false, x: t.x, y: t.y, to: t }; });
     },
@@ -417,7 +422,7 @@ const faceStage = (() => {
     down(w) {
       const p = toLocal(w, view()); let min = 44;
       for (const n of [...FACE_PARTS].reverse()) {   // 위에 있는 부품 먼저
-        const d = dist(p, parts[n]) - (n === 'muzzle' ? 12 : 0);
+        const d = dist(p, parts[n]);
         if (d < min - 6) { min = d; grabbed = n; }
       }
       if (!grabbed) return false;
