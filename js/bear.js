@@ -160,12 +160,12 @@ const FACE_PARTS = ['eyeL', 'eyeR', 'nose'];
 function drawFacePart(name, x, y) {
   ctx.save(); ctx.translate(x, y);
   if (name === 'nose') {
-    const { base, rim } = NOSES[doll.nose];
+    const { base, rim } = NOSES[doll.look.nose];
     ctx.beginPath(); ctx.ellipse(0, 0, 13, 9.5, 0, 0, TAU); ctx.fillStyle = base; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = doll.color === 'black' && doll.nose === 'black' ? '#a59daa' : rim; ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = doll.color === 'black' && doll.look.nose === 'black' ? '#a59daa' : rim; ctx.stroke();
     ctx.beginPath(); ctx.ellipse(-4.5, -3.4, 3.8, 2.1, -0.4, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fill();
-  } else if (doll.eyes !== 'doll') {
-    drawButtonEye(EYES[doll.eyes]);
+  } else if (doll.look[name] !== 'doll') {
+    drawButtonEye(EYES[doll.look[name]]);
   } else {
     ctx.beginPath(); ctx.arc(0, 0, 10, 0, TAU); ctx.fillStyle = '#17120f'; ctx.fill();
     if (doll.color === 'black') { ctx.lineWidth = 2; ctx.strokeStyle = '#a59daa'; ctx.stroke(); }

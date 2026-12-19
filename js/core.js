@@ -30,7 +30,7 @@ let doll;
 function newDoll(color = 'brown') {
   return {
     color, earLength: EAR.bear, limbs: [1, 1, 1, 1],
-    face: defaultFace(), eyes: 'doll', nose: 'black', accessory: 'ribbon', keyring: true
+    face: defaultFace(), look: { eyeL: 'doll', eyeR: 'doll', nose: 'black' }, accessory: 'ribbon', keyring: true
   };
 }
 // 머리 가운데를 (0,0)으로 본 자리
@@ -75,20 +75,21 @@ function setDots(results, total) {
   dots.setAttribute('aria-label', `${total}개 중 ${results.filter(Boolean).length}개 완료`);
   areaDirty = true;
 }
-// list: { label, color, on, pick } color가 있으면 동그란 버튼(CSS 배경)
+// list: { label, color, on, pick } color가 있으면 동그란 버튼(CSS 배경), 'br'은 줄바꿈
 function setOptions(list) {
   const box = $('opts');
   box.hidden = !list.length; box.replaceChildren();
-  const buttons = list.map(o => {
+  const items = list.filter(o => o !== 'br'), buttons = [];
+  for (const o of list) {
+    if (o === 'br') { box.appendChild(document.createElement('hr')); continue; }
     const b = document.createElement('button');
     b.className = o.color ? 'swatch' : 'chip';
     if (o.color) { b.style.background = o.color; b.setAttribute('aria-label', o.label); }
     else b.textContent = o.label;
     b.addEventListener('click', () => { wakeAudio(); o.pick(); tone(620, 480, 0.07, 0.2); refresh(); });
-    box.appendChild(b);
-    return b;
-  });
-  const refresh = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', !!list[i].on()));
+    box.appendChild(b); buttons.push(b);
+  }
+  const refresh = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', !!items[i].on()));
   refresh(); areaDirty = true;
 }
 

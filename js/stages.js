@@ -379,14 +379,26 @@ const legStage = createFold({
 const faceStage = (() => {
   const LIFT = 42;            // 손가락에 가리지 않게 위로 띄우는 높이
   const REACH = { eyeL: 88, eyeR: 88, nose: 84 };
-  const NAMES = { eyeL: '눈', eyeR: '눈', nose: '코' };
-  let parts, grabbed, lift;
+  const NAMES = { eyeL: '눈', eyeR: '눈', nose: '코' }, TABS = { eyeL: '왼쪽 눈', eyeR: '오른쪽 눈', nose: '코' };
+  let parts, grabbed, lift, chosen;
   const view = () => {        // 귀 끝부터 턱까지 보이게 함
     const top = EAR.y - Math.cos(EAR.a) * (doll.earLength + 40) - 8, bottom = 100, room = area.h - 90;
     const s = Math.min(1.1, room / (bottom - top)); return { y: area.bottom - 90 - room / 2 - (top + bottom) / 2 * s, s };
   };
   const tray = i => toLocal({ x: [-75, 0, 75][i], y: area.bottom - 40 }, view());
   const missing = () => FACE_PARTS.filter(n => !parts[n].on);
+  // 부품을 고르면 그 부품의 색 버튼이 나옴. 부품을 만져도 골라짐
+  function choose(part) {
+    chosen = part;
+    setOptions([
+      ...FACE_PARTS.map(n => ({ label: TABS[n], on: () => chosen === n, pick: () => choose(n) })),
+      'br',
+      ...Object.entries(part === 'nose' ? NOSES : EYES).map(([key, o]) => ({
+        label: o.name, color: part === 'nose' ? o.base : eyeSwatch(o),
+        on: () => doll.look[part] === key, pick: () => { doll.look[part] = key; }
+      }))
+    ]);
+  }
   function refresh() {
     const left = missing();
     setDots(FACE_PARTS.map(n => parts[n].on ? 'good' : ''), FACE_PARTS.length);
@@ -398,14 +410,7 @@ const faceStage = (() => {
     enter() {
       grabbed = null; lift = 0; parts = {};
       setGo('알아서 붙이기'); setMsg('눈과 코를 골라 끌어 붙여요'); setDots([], FACE_PARTS.length);
-      setOptions([
-        ...Object.entries(EYES).map(([key, e]) => ({
-          label: e.name, color: eyeSwatch(e), on: () => doll.eyes === key, pick: () => { doll.eyes = key; }
-        })),
-        ...Object.entries(NOSES).map(([key, n]) => ({
-          label: n.name, on: () => doll.nose === key, pick: () => { doll.nose = key; }
-        }))
-      ]);
+      choose('eyeL');
       areaDirty = true; measureArea();
       FACE_PARTS.forEach((n, i) => { const t = tray(i); parts[n] = { on: false, x: t.x, y: t.y, to: t }; });
     },
@@ -426,6 +431,7 @@ const faceStage = (() => {
         if (d < min - 6) { min = d; grabbed = n; }
       }
       if (!grabbed) return false;
+      if (grabbed !== chosen) choose(grabbed);
       lift = 0; parts[grabbed].grip = { x: parts[grabbed].x - p.x, y: parts[grabbed].y - p.y }; parts[grabbed].p = p;
       tone(500, 620, 0.06, 0.2);
       return true;
