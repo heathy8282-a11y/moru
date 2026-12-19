@@ -128,6 +128,30 @@ function drawBody() {
 }
 
 /* ===== 얼굴 부품 ===== */
+// 눈: 인형눈 하나와 단추 여러 색
+const EYES = {
+  doll:   { name: '인형눈' },
+  black:  { name: '검정 단추', base: '#3a3439', rim: '#17130f', hole: '#b9afb6' },
+  red:    { name: '빨강 단추', base: '#dc4450', rim: '#97202c', hole: '#5c0f18' },
+  yellow: { name: '노랑 단추', base: '#f7c53b', rim: '#b5810f', hole: '#6e4c05' },
+  blue:   { name: '파랑 단추', base: '#4389cf', rim: '#20568f', hole: '#0f3054' },
+  white:  { name: '하양 단추', base: '#fdfaf3', rim: '#a99f90', hole: '#62584c' }
+};
+// 고르기 버튼에 쓰는 같은 모양의 CSS 배경
+function eyeSwatch({ base, hole }) {
+  if (!base) return 'radial-gradient(circle at 36% 34%, #fff 0 15%, transparent 17%), #17120f';
+  const at = [[39, 39], [61, 39], [39, 61], [61, 61]];
+  return at.map(([x, y]) => `radial-gradient(circle at ${x}% ${y}%, ${hole} 0 6%, transparent 8%)`).join(', ') + `, ${base}`;
+}
+function drawButtonEye({ base, rim, hole }) {
+  const disc = (r, color, y = 0) => { ctx.beginPath(); ctx.arc(0, y, r, 0, TAU); ctx.fillStyle = color; ctx.fill(); };
+  disc(13.5, 'rgba(40,20,10,.28)', 2);
+  if (doll.color === 'black') disc(15, '#a59daa');   // 검정 털에서도 보이게
+  disc(13.5, rim); disc(12, base);
+  ctx.beginPath(); ctx.arc(0, 0, 8.6, 0, TAU); ctx.lineWidth = 1.4; ctx.strokeStyle = rim; ctx.stroke();
+  for (const [x, y] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { ctx.beginPath(); ctx.arc(x, y, 1.7, 0, TAU); ctx.fillStyle = hole; ctx.fill(); }
+  ctx.beginPath(); ctx.arc(0, 0, 10.4, TAU * 0.54, TAU * 0.7); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.stroke();
+}
 const FACE_PARTS = ['muzzle', 'eyeL', 'eyeR', 'nose'];
 function drawFacePart(name, x, y) {
   ctx.save(); ctx.translate(x, y);
@@ -144,6 +168,8 @@ function drawFacePart(name, x, y) {
     ctx.lineWidth = 2.6; ctx.strokeStyle = '#4a2c20'; ctx.stroke();
     ctx.beginPath(); ctx.ellipse(0, 0, 12, 8.5, 0, 0, TAU); ctx.fillStyle = '#33201a'; ctx.fill();
     ctx.beginPath(); ctx.ellipse(-4, -3, 3.6, 2, -0.4, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fill();
+  } else if (doll.eyes !== 'doll') {
+    drawButtonEye(EYES[doll.eyes]);
   } else {
     ctx.beginPath(); ctx.arc(0, 0, 10, 0, TAU); ctx.fillStyle = '#17120f'; ctx.fill();
     if (doll.color === 'black') { ctx.lineWidth = 2; ctx.strokeStyle = '#a59daa'; ctx.stroke(); }

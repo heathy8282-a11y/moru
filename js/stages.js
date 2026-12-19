@@ -397,7 +397,10 @@ const faceStage = (() => {
     title: '얼굴 붙이기', view,
     enter() {
       grabbed = null; lift = 0; parts = {};
-      setGo('알아서 붙이기'); setMsg('주둥이를 끌어 붙여요'); setDots([], 4);
+      setGo('알아서 붙이기'); setMsg('눈을 고르고 끌어 붙여요'); setDots([], 4);
+      setOptions(Object.entries(EYES).map(([key, e]) => ({
+        label: e.name, color: eyeSwatch(e), on: () => doll.eyes === key, pick: () => { doll.eyes = key; }
+      })));
       areaDirty = true; measureArea();
       FACE_PARTS.forEach((n, i) => { const t = tray(i); parts[n] = { on: false, x: t.x, y: t.y, to: t }; });
     },

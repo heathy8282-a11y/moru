@@ -30,7 +30,7 @@ let doll;
 function newDoll(color = 'brown') {
   return {
     color, earLength: EAR.bear, limbs: [1, 1, 1, 1],
-    face: defaultFace(), accessory: 'ribbon', keyring: true
+    face: defaultFace(), eyes: 'doll', accessory: 'ribbon', keyring: true
   };
 }
 // 머리 가운데를 (0,0)으로 본 자리
@@ -75,7 +75,7 @@ function setDots(results, total) {
   dots.setAttribute('aria-label', `${total}개 중 ${results.filter(Boolean).length}개 완료`);
   areaDirty = true;
 }
-// list: { label, css, color, on, pick }
+// list: { label, color, on, pick } color가 있으면 동그란 버튼(CSS 배경)
 function setOptions(list) {
   const box = $('opts');
   box.hidden = !list.length; box.replaceChildren();
