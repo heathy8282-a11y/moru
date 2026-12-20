@@ -1,0 +1,120 @@
+{
+  "site": {
+    "name": "이불속공방",
+    "quickLink": { "label": "바로 만들어 보기", "href": "game.html" },
+    "hint": "책을 눌러 펼쳐 보세요",
+    "footerLinks": [
+      { "label": "주문 안내", "page": 7 },
+      { "label": "사업자 정보", "page": 7 }
+    ]
+  },
+  "images": {
+    "frame": "images/book-frame.svg",
+    "tile": "images/paper-tile.svg"
+  },
+  "cover": {
+    "title": "이불속공방",
+    "subtitle": "이불 속에서 시작하는 작은 공예",
+    "illustration": {
+      "src": "images/cover-illustration.webp",
+      "alt": "달과 별이 뜬 밤, 이불 위에 나란히 앉은 토끼, 곰, 고양이 모루인형"
+    }
+  },
+  "spreads": [
+    {
+      "label": "프롤로그",
+      "left": { "type": "endpaper" },
+      "right": {
+        "type": "prologue",
+        "kicker": "Volume I · Prologue",
+        "title": ["이불 속에서 펼쳐 보는", "작은 공예 이야기"],
+        "poem": [
+          "이불 속 작은 등불 아래",
+          "모루 한 가닥 감아 보아요",
+          "오늘 밤 태어난 작은 친구가",
+          "당신 곁에 포근히 잠들기를"
+        ]
+      }
+    },
+    {
+      "label": "1 / 4",
+      "left": {
+        "type": "image",
+        "src": "images/chapter1-illustration.svg",
+        "alt": "달 아래 이불을 덮고 나란히 잠든 토끼, 곰, 고양이 인형"
+      },
+      "right": {
+        "type": "chapter",
+        "folio": "1",
+        "kicker": "Chapter One",
+        "title": "어느 밤, 이불 속에서",
+        "body": "추운 겨울밤이었어요. 손끝이 심심해 잠이 오지 않아, 서랍 속 복슬복슬한 모루 한 가닥을 꺼냈지요. 한 바퀴, 두 바퀴 감고, 살짝 접고, 빙글 꼬았더니 작은 곰 한 마리가 태어났어요."
+      }
+    },
+    {
+      "label": "2 / 4",
+      "left": { "type": "placeholder", "text": "삽화 자리: 모루 한 가닥과 작은 곰" },
+      "right": {
+        "type": "chapter",
+        "folio": "2",
+        "kicker": "Chapter Two",
+        "title": "모루인형 공방",
+        "body": "이불 속에서 모루를 감던 그 밤의 포근함을 여러분과 나누고 싶었어요. 그래서 그 손동작을 그대로 담아, 누워서도 간편하게 즐길 수 있는 작은 게임으로 만들었답니다."
+      }
+    },
+    {
+      "label": "3 / 4",
+      "left": { "type": "placeholder", "text": "삽화 자리: 완성된 인형이 상자에 담기는 모습" },
+      "right": {
+        "type": "steps",
+        "folio": "3",
+        "kicker": "Chapter Three",
+        "title": "이렇게 진행돼요",
+        "steps": [
+          { "no": "01", "title": "게임처럼 만들어 보기", "text": "감고, 접고, 꼬는 실제 손동작을 화면 속에서 한 단계씩 따라 해요." },
+          { "no": "02", "title": "그대로 주문하기", "text": "완성한 색과 모양, 장식을 그대로 담아 주문서가 만들어져요." },
+          { "no": "03", "title": "손으로 만들어 배송", "text": "공방에서 하나하나 손으로 만들어 정성껏 포장해 보내 드려요." }
+        ]
+      }
+    },
+    {
+      "label": "4 / 4",
+      "left": { "type": "placeholder", "text": "삽화 자리: 이불 속에서 꼼지락거리는 손" },
+      "right": {
+        "type": "cta",
+        "folio": "4",
+        "kicker": "Chapter Four",
+        "title": "이제 당신 차례예요",
+        "body": "이불을 끌어 올리고 손끝을 꼼지락거려 보세요. 감고, 접고, 꼬다 보면 오늘 밤 당신만의 작은 친구가 태어날 거예요.",
+        "button": { "label": "만들기 시작하기", "href": "game.html" },
+        "note": "완성한 모습 그대로 받아 볼 수 있어요"
+      }
+    },
+    {
+      "label": "끝",
+      "left": { "type": "placeholder", "text": "삽화 자리: 별과 달 아래 잠든 인형" },
+      "right": {
+        "type": "end",
+        "title": "끝",
+        "lines": ["오늘 밤도 포근하게"],
+        "sign": "sweet dreams, little thread"
+      }
+    },
+    {
+      "label": "뒷표지",
+      "left": { "type": "endpaper" },
+      "right": {
+        "type": "back",
+        "kicker": "the back cover",
+        "title": "주문 안내",
+        "items": [
+          { "label": "제작 기간", "text": "[제작 기간 입력]" },
+          { "label": "배송", "text": "[배송 방법과 비용 입력]" },
+          { "label": "교환·환불", "text": "주문 제작 상품이라 [환불 규정 입력]" },
+          { "label": "문의", "text": "[YOUR EMAIL]" }
+        ],
+        "footer": ["[사업자 정보]", "이용약관 · 개인정보처리방침"]
+      }
+    }
+  ]
+}

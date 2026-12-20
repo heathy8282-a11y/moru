@@ -3,26 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fbf3e4">
-<title>모루 공방</title>
-<link rel="stylesheet" href="site.css">
+<meta name="theme-color" content="#E9E1D0">
+<title>이불속공방</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="book.css">
 </head>
 <body>
-<main class="page">
-  <header class="brand">
-    <img class="hero" src="bear.svg" alt="모루로 만든 곰인형" width="190" height="190">
-    <h1>모루 공방</h1>
-    <p>복슬복슬 모루 한 가닥으로<br>손바닥만 한 인형을 만들어요</p>
-  </header>
-  <nav aria-label="공방 메뉴">
-  <ul class="menu">
-    <li><a class="patch main" href="game.html"><span class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c4-1 3-6 7-7s3-6 7-7"/><circle cx="5" cy="19" r="1.5" fill="currentColor"/></svg></span><span class="text"><strong>만들기 체험</strong><small>휴대폰으로 직접 인형을 만들어 봐요</small></span></a></li>
-    <li><a class="patch" href="gallery.html"><span class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></span><span class="text"><strong>완성작 갤러리</strong><small>공방에서 만든 인형 구경하기</small></span><span class="tag">준비 중</span></a></li>
-    <li><a class="patch" href="order.html"><span class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-1.5 12h-13z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span class="text"><strong>주문 제작</strong><small>내가 고른 모양 그대로 만들어 드려요</small></span><span class="tag">준비 중</span></a></li>
-    <li><a class="patch" href="story.html"><span class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg></span><span class="text"><strong>공방 이야기</strong><small>모루 공방을 소개해요</small></span><span class="tag">준비 중</span></a></li>
-  </ul>
+<header class="bar">
+  <a class="logo" id="logo" href="#">이불속공방</a>
+  <a class="quick" id="quick" href="game.html">바로 만들어 보기</a>
+</header>
+
+<main class="stage" id="stage">
+  <div class="area" id="area">
+    <section class="viewport" id="viewport" aria-roledescription="동화책" aria-label="이불속공방 이야기책">
+      <div class="scaler" id="scaler">
+        <div class="float" id="float">
+          <div class="book" id="book"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <p class="hint" id="hint"></p>
+  <nav class="controls" aria-label="쪽 넘기기">
+    <button type="button" id="prev">← 이전</button>
+    <span class="where" id="where" aria-live="polite"></span>
+    <button type="button" id="next">다음 →</button>
+    <button type="button" id="home" class="home">표지로</button>
   </nav>
-  <p class="foot">하나하나 손으로 감아 만들어요</p>
 </main>
+
+<footer class="foot" id="foot"></footer>
+
+<script src="book.js"></script>
 </body>
 </html>
