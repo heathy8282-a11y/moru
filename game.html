@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#a9cfc4">
+<title>모루인형 만들기</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="모루로 곰인형을 만드는 놀이 화면"></canvas>
+<div class="top">
+  <h1><span id="title"></span><small id="count"></small></h1>
+  <div class="dots" id="dots" role="img"></div>
+</div>
+<button id="shelf" hidden>
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 5h18v5H3zM5 10v9.5h14V10M10 14h4"/>
+  </svg>
+  <span id="shelfCount"></span>
+</button>
+<button id="sound" aria-label="소리" aria-pressed="true">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/>
+    <path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>
+    <path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/>
+  </svg>
+</button>
+<div class="bottom">
+  <p aria-live="polite"><span id="msg"></span></p>
+  <div id="opts" hidden></div>
+  <a id="order" href="order.html?from=game" hidden>이 인형 실제로 받아 보기</a>
+  <button id="go" hidden></button>
+  <button id="alt" hidden></button>
+</div>
+
+<dialog id="box" aria-labelledby="boxTitle">
+  <header><h2 id="boxTitle">보관함</h2><button id="boxClose">닫기</button></header>
+  <p id="boxNote" aria-live="polite"></p>
+  <div id="boxList"></div>
+  <div id="boxOne" hidden>
+    <div id="boxPic"></div>
+    <button id="boxSave">이미지 저장</button>
+    <button id="boxBack">목록으로</button>
+    <button id="boxDelete">지우기</button>
+  </div>
+</dialog>
+
+<script src="js/core.js"></script>
+<script src="js/fur.js"></script>
+<script src="js/moves.js"></script>
+<script src="js/bear.js"></script>
+<script src="js/stages.js"></script>
+<script src="js/shelf.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

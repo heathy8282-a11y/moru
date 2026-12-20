@@ -496,6 +496,7 @@ const doneStage = (() => {
       setMsg(shelf.keep(doll) ? '보관함에 쏙! 톡톡 건드려 보세요' : '인형을 톡톡 건드려 보세요');
       if (CAN_SAVE_IMAGE) setGo('이미지 저장');
       $('alt').textContent = '하나 더 만들기'; $('alt').hidden = false;
+      $('order').hidden = false; areaDirty = true;
       chime([784, 988, 1175, 1568]); burst(0, area.cy, 120, 50);
     },
     go: () => saveImage(doll, text => { if (stage === doneStage) setMsg(text); }),

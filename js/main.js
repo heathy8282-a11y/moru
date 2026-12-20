@@ -14,7 +14,7 @@ function openStage(n) {
   sparks = []; labels = []; slow = 0;
   if (n === 0) doll = newDoll(doll && doll.color);
   pal = COLORS[doll.color];
-  setOptions([]); setGo(''); setDots([], 0); $('alt').hidden = true;
+  setOptions([]); setGo(''); setDots([], 0); $('alt').hidden = true; $('order').hidden = true;
   $('shelf').hidden = n > 0 && n < STAGES.length - 1;   // 만드는 중에는 숨김
   $('title').textContent = stage.title;
   $('count').textContent = n > 0 && n < STAGES.length - 1 ? `${n}/${STAGES.length - 2}` : '';

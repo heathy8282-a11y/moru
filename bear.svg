@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="모루로 만든 곰인형">
+  <defs>
+    <filter id="fuzz" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="3"/>
+      <feDisplacementMap in="SourceGraphic" scale="5"/>
+    </filter>
+  </defs>
+  <ellipse cx="100" cy="186" rx="52" ry="7" fill="#4a2e1c" opacity=".1"/>
+  <g fill="none" stroke="#b7834f" stroke-width="11" stroke-linecap="round" filter="url(#fuzz)">
+    <circle cx="70" cy="34" r="13"/><circle cx="130" cy="34" r="13"/>
+    <ellipse cx="100" cy="66" rx="38" ry="33"/>
+    <ellipse cx="100" cy="66" rx="24" ry="20"/>
+    <ellipse cx="62" cy="114" rx="11" ry="17" transform="rotate(30 62 114)"/>
+    <ellipse cx="138" cy="114" rx="11" ry="17" transform="rotate(-30 138 114)"/>
+    <ellipse cx="100" cy="126" rx="28" ry="32"/>
+    <path d="M78 116l44 26M122 116l-44 26"/>
+    <ellipse cx="82" cy="166" rx="11" ry="15"/><ellipse cx="118" cy="166" rx="11" ry="15"/>
+  </g>
+  <circle cx="86" cy="62" r="5" fill="#2b1a10"/><circle cx="114" cy="62" r="5" fill="#2b1a10"/>
+  <circle cx="87.5" cy="60.5" r="1.6" fill="#fff"/><circle cx="115.5" cy="60.5" r="1.6" fill="#fff"/>
+  <ellipse cx="100" cy="74" rx="5" ry="3.6" fill="#e48a96"/>
+  <path d="M88 96l12 6 12-6-4 12h-16z" fill="#e9875f"/>
+</svg>
