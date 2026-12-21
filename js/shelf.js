@@ -10,7 +10,7 @@ function dollPicture(d, width) {
     ctx.lineCap = ctx.lineJoin = 'round';
     const v = fitDoll(480); ctx.translate(c.width / 2, c.height / 2); ctx.scale(k, k);
     ctx.translate(0, v.y); ctx.scale(v.s, v.s);
-    drawShadow(); drawBear({ accessory: d.accessory, keyring: d.keyring });
+    drawShadow(); drawBear({ accessory: d.accessory, keyring: d.keyring });   // d가 인형이 되어 있음
   } finally { [ctx, doll, pal] = keep; }
   return c;
 }
@@ -54,8 +54,17 @@ const shelf = (() => {
       const p = face[n] || {};
       base.face[n] = { x: num(p.x, -90, 90, base.face[n].x), y: num(p.y, -90, 90, base.face[n].y) };
     }
+    // 예전에 저장한 인형에는 없는 값: 예전 모습 그대로(머리 1바퀴, 털 보통, 다듬기 끝, 자세 0)
+    const fur = d.fur || {}, pose = d.pose || {}, head = d.head || {}, play = d.play || {};
+    const list = (v, n, f) => Array.from({ length: n }, (_, i) => f(Array.isArray(v) ? v[i] : undefined));
     return { ...base, id: d.id, earLength: num(d.earLength, EAR.min, EAR.max, EAR.bear),
-      limbs: base.limbs.map((v, i) => num(limbs[i], 0.9, 1.1, v)),
+      earType: d.earType === 'pointed' ? 'pointed' : 'round',
+      head: { wraps: Math.round(num(head.wraps, 1, 3, 1)) },
+      limbs: base.limbs.map((v, i) => num(limbs[i], 0.8, 1.15, v)),
+      fur: { fluff: Math.round(num(fur.fluff, 0, 3, 1)), strays: list(fur.strays, STRAY_COUNT, v => v === true), trim: num(fur.trim, 0, 1, 1) },
+      pose: { ears: list(pose.ears, 2, v => num(v, -0.3, 0.3, 0)), limbs: list(pose.limbs, 4, v => num(v, -0.35, 0.35, 0)) },
+      name: typeof d.name === 'string' ? d.name.slice(0, 12) : '',
+      play: { stars: Math.round(num(play.stars, 0, 3, 0)), perfect: Math.round(num(play.perfect, 0, 99, 0)), total: Math.round(num(play.total, 0, 99, 0)) },
       accessory: pick(ACCESSORIES, d.accessory, 'none'), keyring: d.keyring === true };
   }
   function read() {                   // 다른 탭에서 바뀌었을 수 있어 쓸 때마다 다시 읽음
@@ -71,15 +80,18 @@ const shelf = (() => {
     return stored;
   }
   function badge() { $('shelfCount').textContent = dolls.length || ''; $('shelf').setAttribute('aria-label', `보관함, 인형 ${dolls.length}개`); }
+  // 같은 id가 있으면 바꾸고(완성 후 고친 경우), 없으면 새로 넣음. 저장된 id를 돌려줌, 저장이 안 되면 null
   function keep(d) {
     read();
-    dolls.push({ ...JSON.parse(JSON.stringify(d)), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7) });
-    return write();
+    const copy = cloneDoll(d), at = dolls.findIndex(x => x.id === copy.id);
+    if (at >= 0) { dolls[at] = copy; pictures.delete(copy.id); }
+    else { copy.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); dolls.push(copy); }
+    return write() ? copy.id : null;
   }
 
   /* --- 화면 --- */
   const box = $('box'), list = $('boxList'), one = $('boxOne');
-  const name = d => `${COLORS[d.color].name} ${d.earLength > EAR.rabbit ? '토끼' : '곰'}`;
+  const name = d => d.name || `${COLORS[d.color].name} ${KIND_NAMES[dollKind(d)]}`;
   const note = text => { $('boxNote').textContent = text; };
   let queue = [], busy = false, seen = null, shown = null, sure = false;
   function paintNext() {              // 멈칫하지 않게 한 번에 하나씩 그림

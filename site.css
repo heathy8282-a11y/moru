@@ -77,3 +77,16 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-rad
 }
 .button:active { transform: scale(.97); }
 [hidden] { display: none !important; }
+
+/* 주문서 (게임에서 넘어왔을 때) */
+.sheet { margin-top: 18px; text-align: left; }
+.sheet h2 { margin: 0 0 10px; font-size: 19px; text-align: center; }
+.sheet dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 12px; padding: 14px 16px; border-radius: 14px; background: var(--cream); }
+.sheet dt { color: var(--soft); font-weight: 700; }
+.sheet dd { margin: 0; font-weight: 700; }
+.sheet details { margin-bottom: 4px; }
+.sheet summary { min-height: 44px; line-height: 44px; font-weight: 700; cursor: pointer; }
+.sheet pre { max-height: 220px; overflow: auto; padding: 12px; border-radius: 12px; background: var(--cream); font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-all; }
+.button.light { margin-top: 12px; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); }
+.small-note { margin: 10px 0 0; color: var(--soft); font-size: 14px; text-align: center; }
+button.button { width: 100%; padding: 0; font: inherit; font-size: 18px; font-weight: 800; line-height: 52px; cursor: pointer; }

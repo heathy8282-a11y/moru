@@ -19,6 +19,11 @@
   </svg>
   <span id="shelfCount"></span>
 </button>
+<button id="retry" type="button" aria-label="이 단계 다시 하기" hidden>
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>
+  </svg>
+</button>
 <button id="sound" aria-label="소리" aria-pressed="true">
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/>
@@ -29,7 +34,8 @@
 <div class="bottom">
   <p aria-live="polite"><span id="msg"></span></p>
   <div id="opts" hidden></div>
-  <a id="order" href="order.html?from=game" hidden>이 인형 실제로 받아 보기</a>
+  <input id="name" type="text" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="이름을 지어 주세요 (12자까지)" aria-label="인형 이름" hidden>
+  <a id="order" href="order.html?from=game" hidden>이 인형 그대로 받아 보기</a>
   <button id="go" hidden></button>
   <button id="alt" hidden></button>
 </div>
@@ -51,6 +57,8 @@
 <script src="js/moves.js"></script>
 <script src="js/bear.js"></script>
 <script src="js/stages.js"></script>
+<script src="js/craft.js"></script>
+<script src="js/finish.js"></script>
 <script src="js/shelf.js"></script>
 <script src="js/main.js"></script>
 </body>

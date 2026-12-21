@@ -22,7 +22,18 @@ button:focus-visible { outline: 3px solid #3d2415; outline-offset: 3px; }
   position: absolute; right: 16px; top: calc(env(safe-area-inset-top) + 14px);
   width: 48px; height: 48px; border-radius: 50%; background: #fff; display: grid; place-items: center;
 }
-#shelf { right: 72px; }
+#shelf, #retry { right: 72px; }
+#retry {
+  position: absolute; top: calc(env(safe-area-inset-top) + 14px);
+  width: 48px; height: 48px; border-radius: 50%; background: #fff; display: grid; place-items: center;
+}
+#retry:active { transform: rotate(-30deg); }
+#name {
+  pointer-events: auto; display: block; width: 100%; max-width: 340px; min-height: 52px; margin: 0 auto 10px; padding: 0 18px;
+  border: 3px solid #3d2415; border-radius: 26px; background: #fff; color: #3d2415;
+  font: inherit; font-size: 17px; font-weight: 700; text-align: center; -webkit-user-select: text; user-select: text;
+}
+#name:focus { outline: none; box-shadow: 0 0 0 4px #ffd84d; }
 #shelfCount {
   position: absolute; right: -4px; top: -4px; min-width: 22px; padding: 0 6px; border-radius: 11px;
   background: #3d2415; color: #fff; font-size: 13px; line-height: 22px; font-weight: 800;

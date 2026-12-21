@@ -4,21 +4,30 @@
    process.md의 순서대로 앞 고리, 귀, 얼굴, 팔, 다리, 몸통이 한 줄로 이어짐 */
 const HEAD = { x: 0, y: -75 }, NECK = { x: 0, y: 24 }, HIP = { x: 0, y: 112 };
 const WIRE = 26;              // 모루 굵기
-const drawWire = (pts, options) => drawFurPath(pts, { width: WIRE, len: 13, thick: true, shadow: false, ...options });
+// 털 느낌(fur.fluff 0~3)에 따른 털 길이. 1이 예전 기본 모습
+const FUR_LEN = [10, 13, 16.5, 20], FUR_NAMES = ['매끈', '보통', '복슬', '아주 복슬'];
+const furLen = () => FUR_LEN[doll.fur ? doll.fur.fluff : 1];
+const furK = () => furLen() / 13;
+const drawWire = (pts, options) => drawFurPath(pts, { width: WIRE, len: furLen(), thick: true, shadow: false, ...options });
 
 /* ===== 머리: 손가락을 넣는 앞 고리 가운데가 (0,0) ===== */
 const LOOP_R = 46;
 const ringPoints = r => Array.from({ length: 41 }, (_, i) => ({ x: Math.sin(i / 40 * TAU) * r, y: -Math.cos(i / 40 * TAU) * r }));
 const drawLoop = () => drawSprite(`loop|${doll.color}`, 170, 170, () => drawWire(ringPoints(LOOP_R)));
 
-// 귀: 길면 토끼, 짧으면 곰. spin은 꼬는 동안 돌아간 각도
+// 귀: 끝이 뾰족하면 고양이, 길면 토끼, 짧으면 곰. spin은 꼬는 동안 돌아간 각도, tilt는 자세 잡기에서 기울인 각도
 const EAR = { bear: 62, min: 52, max: 135, rabbit: 82, x: 40, y: -38, a: 0.56 };
 const isRabbit = () => doll.earLength > EAR.rabbit;
-function earPoints(side, length, spin = 0) {
-  const g = 28 * Math.cos(spin), dx = Math.sin(EAR.a), dy = -Math.cos(EAR.a), pts = [];
+const dollKind = (d = doll) => d.earType === 'pointed' ? 'cat' : d.earLength > EAR.rabbit ? 'rabbit' : 'bear';
+const KIND_NAMES = { bear: '곰', rabbit: '토끼', cat: '고양이' };
+function earPoints(side, length, spin = 0, pointed = false, tilt = 0) {
+  const a = EAR.a + tilt, g = 28 * Math.cos(spin), dx = Math.sin(a), dy = -Math.cos(a), pts = [];
   const put = (u, v) => pts.push({ x: side * (EAR.x + dx * u - dy * v), y: EAR.y + dy * u + dx * v });
   for (let u = 0; u < length; u += 6) put(u, g / 2);
-  for (let k = 0; k <= 10; k++) put(length + Math.sin(k / 10 * Math.PI) * Math.abs(g) / 2, Math.cos(k / 10 * Math.PI) * g / 2);
+  for (let k = 0; k <= 10; k++) {
+    const c = Math.cos(k / 10 * Math.PI);
+    put(length + (pointed ? (1 - Math.abs(c)) * Math.abs(g) * 0.95 : Math.sin(k / 10 * Math.PI) * Math.abs(g) / 2), c * g / 2);
+  }
   for (let u = length; u > 0; u -= 6) put(u, -g / 2);
   return pts;
 }
@@ -36,14 +45,20 @@ function drawFaceWraps(counts, middle) {
   for (const r of runs) if (r[2]) drawWire(r[2].pts);
 }
 function drawEar(i, spin = 0) {
-  drawWire(earPoints(i ? -1 : 1, doll.earLength, spin));
+  drawWire(earPoints(i ? -1 : 1, doll.earLength, spin, doll.earType === 'pointed', doll.pose ? doll.pose.ears[i] : 0));
 }
-function drawHead() {
-  const mid = -70;
-  ctx.save(); ctx.translate(0, mid);
-  drawSprite(`head|${doll.color}|${doll.earLength.toFixed(0)}`, 330, 350, () => {
+// 머리 감은 바퀴 수에 따른 크기
+const HEAD_SCALE = [1, 1.08, 1.16];
+const headScale = (d = doll) => HEAD_SCALE[clamp((d.head ? d.head.wraps : 1) - 1, 0, 2)];
+// scaled가 false면 크기를 부르는 쪽에서 맞춤 (얼굴 붙이기)
+function drawHead(scaled = true) {
+  const mid = -70, pe = doll.pose ? doll.pose.ears.map(v => v.toFixed(2)) : '';
+  ctx.save();
+  if (scaled) ctx.scale(headScale(), headScale());
+  ctx.translate(0, mid);
+  drawSprite(`head|${doll.color}|${doll.earLength.toFixed(0)}|${doll.earType}|${furLen()}|${pe}`, 340, 360, () => {
     ctx.save(); ctx.translate(0, -mid);
-    drawFaceWraps([999, 999], () => { drawEar(0); drawEar(1); drawFurBall(0, 4, 74, 62, 14); });
+    drawFaceWraps([999, 999], () => { drawEar(0); drawEar(1); drawFurBall(0, 4, 74, 62, 14 * furK()); });
     for (const x of [9, -9]) drawWire([{ x, y: -40 }, { x, y: -10 }, { x, y: 14 }], { end: true });   // 앞 고리에 넣은 끝
     ctx.translate(0, 4); shade(125 + Math.max(0, doll.earLength - EAR.bear) * 1.4);   // 긴 귀 끝이 어두워지지 않게
     ctx.restore();
@@ -57,15 +72,20 @@ function hangPoints(x0, y0, x1, length) {
   return pts;
 }
 
-/* ===== 팔다리: 팔은 목에서, 다리는 골반에서 나옴. wire는 접기 전 길이 ===== */
+/* ===== 팔다리: 팔은 목에서, 다리는 골반에서 나옴. wire는 접기 전 길이 =====
+   자세 잡기에서 기울인 각도(pose.limbs)만큼 돌아감. 양수면 위로 올라감 */
 // 설명서: 팔다리는 짧아야 귀여워요
 const LIMBS = [
   { ...NECK, a: Math.PI - 0.42, wire: 172 }, { ...NECK, a: 0.42, wire: 172 },
   { ...HIP, a: Math.PI - 1.08, wire: 158 }, { ...HIP, a: 1.08, wire: 158 }
 ].map(l => ({ ...l, dx: Math.cos(l.a), dy: Math.sin(l.a) }));
+function limbAxis(i) {
+  const l = LIMBS[i], p = doll.pose ? doll.pose.limbs[i] : 0, a = l.a + (i % 2 ? -p : p);
+  return { ...l, a, dx: Math.cos(a), dy: Math.sin(a) };
+}
 // tip: 잡고 접는 자리가 몸에서 떨어진 거리. 접을수록 0에 가까워짐
 function limbPoints(i, tip, spin = 0) {
-  const l = LIMBS[i], side = i % 2 ? 1 : -1, pts = [], f = (l.wire + tip) / 2;
+  const l = limbAxis(i), side = i % 2 ? 1 : -1, pts = [], f = (l.wire + tip) / 2;
   const g = 22 * clamp((l.wire - f) / 14, 0, 1) * Math.cos(spin), m = g / 2 * smooth((l.wire - f) / 40);
   const put = (u, v) => pts.push({ x: l.x + l.dx * u - l.dy * v * side, y: l.y + l.dy * u + l.dx * v * side });
   for (let u = 0; u < f; u += 6) put(u, -m);
@@ -77,7 +97,7 @@ function limbPoints(i, tip, spin = 0) {
 }
 // 접고 남은 모루: 잡은 자리에서 이어져 아래로 늘어짐
 function tailPoints(i, tip, from, length) {
-  const l = LIMBS[i], a0 = lerp(l.a, Math.PI / 2, smooth((l.wire - tip) / l.wire * 2)), pts = [];
+  const l = limbAxis(i), a0 = lerp(l.a, Math.PI / 2, smooth((l.wire - tip) / l.wire * 2)), pts = [];
   let { x, y } = from;
   for (let s = 5; s <= length; s += 5) {
     const a = lerp(a0, Math.PI / 2, smooth(s / 60));
@@ -111,7 +131,7 @@ function drawTail(t = 1) {
     drawWire(smoothPath([[14, 124], [lerp(TAIL.x, 40, len), lerp(TAIL.y, 134, len) + bend * 6 * len],
       [lerp(TAIL.x, 74, len), lerp(TAIL.y, 140 - bend * 16, len)]]), { end: true });
   }
-  if (r > 2) drawFurBall(TAIL.x, TAIL.y, r, r * 0.92, 10);
+  if (r > 2) drawFurBall(TAIL.x, TAIL.y, r, r * 0.92, 10 * furK());
 }
 // 다 감은 쪽은 어깨에 바짝 당겨 붙임
 const pullTight = p => { const over = Math.max(0, Math.abs(p.x) - 46); return { x: Math.sign(p.x) * (Math.abs(p.x) - over * 0.85), y: p.y + over * 0.25 }; };
@@ -124,7 +144,7 @@ function drawBodyWraps(counts, { tail = null, rest = () => {}, shadow = false } 
   LIMBS.forEach((_, i) => drawWire(limbPoints(i, foldedTip(i)), { shadow }));
   drawTrunk();
   const full = clamp((counts[0] + counts[1]) / (BODY_PATHS[0].length * 2), 0, 1);
-  if (full > 0.1) drawFurBall(0, 74, 56 * full, 54 * full, 14);   // 감을수록 도톰해짐
+  if (full > 0.1) drawFurBall(0, 74, 56 * full, 54 * full, 14 * furK());   // 감을수록 도톰해짐
   runs.forEach((r, i) => { if (r[0]) drawWire(counts[i] < 999 ? r[0].pts : r[0].pts.map(pullTight)); });
   rest(false);
 }
@@ -132,7 +152,8 @@ function drawBodyWraps(counts, { tail = null, rest = () => {}, shadow = false } 
 function drawBody(withTail = true) {
   const mid = 110;
   ctx.save(); ctx.translate(0, mid);
-  drawSprite(`body|${doll.color}|${doll.limbs.map(v => v.toFixed(2))}|${withTail}`, 330, 330, () => {
+  const pl = doll.pose ? doll.pose.limbs.map(v => v.toFixed(2)) : '';
+  drawSprite(`body|${doll.color}|${doll.limbs.map(v => v.toFixed(2))}|${withTail}|${furLen()}|${pl}`, 360, 360, () => {
     ctx.save(); ctx.translate(0, -mid); drawBodyWraps([999, 999], { tail: withTail ? 1 : null }); ctx.restore(); shade(185);
   });
   ctx.restore();
@@ -212,7 +233,7 @@ function drawAccessory(name) {
     strokePath(band, 29, '#25577c'); strokePath(band, 25, '#3d7fae');
     ctx.lineCap = 'butt'; ctx.setLineDash([6, 14]); strokePath(band, 25, '#f4ead2'); ctx.setLineDash([]);
   } else if (name === 'flower') {
-    ctx.translate(66, -145);
+    ctx.translate(66 * headScale(), HEAD.y - 70 * headScale());   // 머리 크기를 따라감
     ctx.lineWidth = 2; ctx.strokeStyle = '#d9b9a8';
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * TAU - TAU / 4;
@@ -224,7 +245,7 @@ function drawAccessory(name) {
   ctx.restore();
 }
 function drawKeyring() {
-  ctx.save(); ctx.translate(0, HEAD.y - 106);
+  ctx.save(); ctx.translate(0, HEAD.y - 106 * headScale());
   for (const [w, c] of [[7, '#8d7433'], [4, '#f0d485']]) {
     ctx.lineWidth = w; ctx.strokeStyle = c;
     ctx.beginPath(); ctx.ellipse(0, 2, 5, 10, 0, 0, TAU); ctx.stroke();
@@ -237,13 +258,52 @@ function drawShadow() {
   ctx.beginPath(); ctx.ellipse(6, 228, 92, 13, 0, 0, TAU);
   ctx.fillStyle = 'rgba(30,60,50,.17)'; ctx.fill();
 }
-function drawBear({ accessory = 'none', keyring = false } = {}) {
+/* ===== 다듬기 전 삐죽 튀어나온 털: 자리는 인형 모양(머리 크기, 자세)을 따라감 ===== */
+function strayAnchors() {
+  const hs = headScale(), tip = i => {
+    const l = limbAxis(i), f = (l.wire + foldedTip(i)) / 2 + 12;
+    return { x: l.x + l.dx * f, y: l.y + l.dy * f, a: l.a };
+  };
+  return [
+    { x: -22 * hs, y: HEAD.y - 64 * hs, a: -1.9 }, { x: 74 * hs, y: HEAD.y - 4 * hs, a: -0.15 },
+    tip(1), tip(0), tip(3), { x: -54, y: 84, a: Math.PI + 0.2 }
+  ];
+}
+function drawStrays(list = doll.fur.strays) {
+  const pts = strayAnchors();
+  ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+  list.forEach((on, i) => {
+    if (!on) return;
+    const p = pts[i];
+    for (let k = 0; k < 6; k++) {
+      const h = hairs[i * 31 + k], a = p.a + (k - 2.5) * 0.16 + Math.sin(time * 2 + h.phase) * 0.05, L = 26 + h.len * 16;
+      const bx = p.x + Math.cos(a + 0.3) * L * 0.5, by = p.y + Math.sin(a + 0.3) * L * 0.5;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.quadraticCurveTo(bx, by, p.x + Math.cos(a) * L, p.y + Math.sin(a) * L);
+      ctx.strokeStyle = pal.fur[k % 4]; ctx.stroke();
+    }
+  });
+}
+
+// back: 뒷모습(얼굴 부품과 앞 장식 없이, 꼬리를 가운데에). face가 false면 얼굴 부품을 안 그림
+function drawBear({ accessory = 'none', keyring = false, back = false, face = true } = {}) {
+  if (back) {
+    drawBody(false);
+    if (keyring) drawKeyring();
+    ctx.save(); ctx.translate(HEAD.x, HEAD.y); drawHead(); ctx.restore();
+    drawFurBall(0, 120, TAIL.r, TAIL.r * 0.92, 10 * furK());
+    if (doll.fur) drawStrays();
+    return;
+  }
   drawBody();
   if (keyring) drawKeyring();
   if (accessory === 'scarf') drawAccessory(accessory);   // 머리 밑에 둘러야 떠 보이지 않음
   ctx.save(); ctx.translate(HEAD.x, HEAD.y);
   drawHead();
-  for (const n of FACE_PARTS) drawFacePart(n, doll.face[n].x, doll.face[n].y);
+  if (face) {
+    ctx.scale(headScale(), headScale());
+    for (const n of FACE_PARTS) drawFacePart(n, doll.face[n].x, doll.face[n].y);
+  }
   ctx.restore();
+  if (doll.fur) drawStrays();
   if (accessory !== 'scarf') drawAccessory(accessory);
 }

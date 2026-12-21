@@ -1,23 +1,43 @@
 'use strict';
 
 /* ===== 단계 전환 ===== */
-const STAGES = [colorStage, loopStage, earStage, earTwistStage, faceWrapStage, armStage, legStage, bodyWrapStage, tailStage, faceStage, decoStage, doneStage];
+// 큰 단계 9개 (실제 만드는 순서). 큰 단계 안에 작은 단계가 여러 개 있음
+const CHAPTERS = ['모루 고르기', '귀 만들기', '머리 감기', '팔다리 꼬기', '몸통·꼬리', '털 부풀리기', '다듬기', '얼굴 붙이기', '꾸미기'];
+const FLOW = [
+  [drawerStage, 1], [loopStage, 2], [earStage, 2], [earTwistStage, 2], [faceWrapStage, 3], [headMoreStage, 3],
+  [armStage, 4], [legStage, 4], [bodyWrapStage, 5], [tailStage, 5], [fluffStage, 6], [trimStage, 7], [poseStage, 7],
+  [faceStage, 8], [decoStage, 9], [doneStage, 0]
+];
+const STAGES = FLOW.map(f => f[0]), STAGE_CH = FLOW.map(f => f[1]);
+const chapterStart = ch => STAGE_CH.indexOf(ch);
+let snapshots = {};       // 큰 단계에 들어갈 때의 인형 (다시 하기용)
 let stageNo = 0, stage = null, goingTo = null, fade = 1, timer = null;
 let pointerId = null;
 
 function later(seconds, fn) { timer = { left: seconds, fn }; }
 function goStage(n) { if (goingTo === null) goingTo = n; }
 function nextStage() { goStage(stageNo + 1); }
+// 큰 단계를 처음부터: 그 단계에 들어갈 때의 인형으로 되돌림
+let keepDoll = false;
+function redoChapter(ch) {
+  if (!snapshots[ch]) return;
+  doll = cloneDoll(snapshots[ch]); keepDoll = true;
+  goStage(chapterStart(ch));
+}
 function openStage(n) {
   release();
   stageNo = n; stage = STAGES[n]; goingTo = null; timer = null;
   sparks = []; labels = []; slow = 0;
-  if (n === 0) doll = newDoll(doll && doll.color);
+  if (n === 0 && !keepDoll) { doll = newDoll(doll && doll.color); resetPlay(); sessionId = null; snapshots = {}; }
+  keepDoll = false;
+  const ch = STAGE_CH[n];
+  if (ch && STAGE_CH[n - 1] !== ch) snapshots[ch] = cloneDoll(doll);
   pal = COLORS[doll.color];
-  setOptions([]); setGo(''); setDots([], 0); $('alt').hidden = true; $('order').hidden = true;
-  $('shelf').hidden = n > 0 && n < STAGES.length - 1;   // 만드는 중에는 숨김
-  $('title').textContent = stage.title;
-  $('count').textContent = n > 0 && n < STAGES.length - 1 ? `${n}/${STAGES.length - 2}` : '';
+  setOptions([]); setGo(''); setDots([], 0); $('alt').hidden = true; $('order').hidden = true; $('name').hidden = true;
+  $('shelf').hidden = ch > 1;   // 서랍과 완성 화면에서만 보관함, 만드는 중에는 다시 하기
+  $('retry').hidden = ch < 2;
+  $('title').textContent = ch ? CHAPTERS[ch - 1] : stage.title;
+  $('count').textContent = ch ? `${ch}/${CHAPTERS.length}` : '';
   measureArea();
   stage.enter();
   areaDirty = true;
@@ -51,6 +71,11 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 
 $('go').addEventListener('click', () => { wakeAudio(); if (goingTo === null && stage.go) stage.go(); });
 $('alt').addEventListener('click', () => { wakeAudio(); if (goingTo === null && stage.alt) stage.alt(); });
+$('retry').addEventListener('click', () => {
+  wakeAudio();
+  if (goingTo !== null || !STAGE_CH[stageNo]) return;
+  tone(620, 420, 0.1, 0.2); redoChapter(STAGE_CH[stageNo]);
+});
 $('sound').addEventListener('click', () => {
   soundOn = !soundOn;
   $('sound').setAttribute('aria-pressed', soundOn);

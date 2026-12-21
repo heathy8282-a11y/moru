@@ -29,12 +29,17 @@ let ctx = canvas.getContext('2d');   // 그림을 따로 저장할 때 잠시 �
 
 /* ===== 만들고 있는 인형 ===== */
 let doll;
+// 손동작으로 정해지는 모양 값: earLength·earType(귀), head.wraps(머리 크기), limbs(팔다리 길이),
+// fur.fluff(털 느낌 0~3), fur.strays(남은 삐죽 털), pose(귀·팔다리 각도)
+const STRAY_COUNT = 6;
 function newDoll(color = 'brown') {
   return {
-    color, earLength: EAR.bear, limbs: [1, 1, 1, 1],
-    face: defaultFace(), look: { eyeL: 'doll', eyeR: 'doll', nose: 'black' }, accessory: 'ribbon', keyring: true
+    color, earLength: EAR.bear, earType: 'round', head: { wraps: 1 }, limbs: [1, 1, 1, 1],
+    fur: { fluff: 0, strays: Array(STRAY_COUNT).fill(false) }, pose: { ears: [0, 0], limbs: [0, 0, 0, 0] },
+    face: defaultFace(), look: { eyeL: 'doll', eyeR: 'doll', nose: 'black' }, accessory: 'ribbon', keyring: true, name: ''
   };
 }
+const cloneDoll = d => JSON.parse(JSON.stringify(d));
 // 머리 가운데를 (0,0)으로 본 자리
 function defaultFace() {
   return { eyeL: { x: -36, y: -8 }, eyeR: { x: 36, y: -8 }, nose: { x: 0, y: 18 } };
@@ -131,15 +136,24 @@ function burst(x, y, r, count = 34) {
       life: 1, size: 4 + Math.random() * 8, spin: Math.random() * 3, color: i % 3 ? '#ffd84d' : '#fff' });
   }
 }
+/* ===== 재미 요소: 콤보와 별점. 인형 모양에는 아무 영향 없음 ===== */
+let combo = 0, stats = { perfect: 0, total: 0 };
+function resetPlay() { combo = 0; stats = { perfect: 0, total: 0 }; }
+function starCount() {
+  const r = stats.total ? stats.perfect / stats.total : 0;
+  return r >= 0.8 ? 3 : r >= 0.5 ? 2 : 1;
+}
 // result: 'perfect' | 'good' | 'done'
 function praise(result, n, x, y, r) {
-  lapSound(n); buzz(FEEL.vibrate);
+  stats.total++;
+  if (result === 'perfect') { stats.perfect++; combo++; } else combo = 0;
+  lapSound(n + Math.max(0, Math.min(combo, 6) - 1)); buzz(FEEL.vibrate);   // 콤보가 이어질수록 소리가 올라감
   if (result === 'perfect') {
     slow = FEEL.slowTime;
     chime([1047, 1319, 1568]);
     burst(x, y, r);
   }
-  if (result !== 'done') labels.push({ text: result === 'perfect' ? 'Perfect!' : 'Good', perfect: result === 'perfect', age: 0 });
+  if (result !== 'done') labels.push({ text: result === 'perfect' ? (combo > 1 ? `Perfect ×${combo}` : 'Perfect!') : 'Good', perfect: result === 'perfect', age: 0 });
 }
 function stepEffects(dt) {
   for (const s of sparks) {

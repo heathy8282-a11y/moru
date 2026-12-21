@@ -2,7 +2,7 @@
 
 // 인형 전체를 빈 공간에 맞춰 보여 줄 때의 자리와 크기. 귀가 길면 조금 작아짐
 function fitDoll(height) {
-  const top = Math.min(-236, HEAD.y + EAR.y - Math.cos(EAR.a) * (doll.earLength + 40)), bottom = 240;
+  const top = Math.min(-236, HEAD.y + (EAR.y - Math.cos(EAR.a) * (doll.earLength + 40)) * headScale()), bottom = 240;
   const s = Math.min(1, height / (bottom - top + 12));
   return { y: -(top + bottom) / 2 * s, s };
 }
@@ -31,21 +31,6 @@ function drawFinger(out = 0) {
   ctx.fillStyle = '#fde3d8'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#dc9c7e'; ctx.stroke();
   ctx.restore();
 }
-
-/* ===== 0. 색 고르기 ===== */
-const colorStage = {
-  title: '모루 색 고르기',
-  enter() {
-    setMsg('어떤 색 모루로 만들까요?');
-    setOptions(Object.entries(COLORS).map(([key, c]) => ({
-      label: c.name, color: c.fur[2], on: () => doll.color === key,
-      pick: () => { doll.color = key; pal = c; }
-    })));
-    setGo('만들기 시작');
-  },
-  go: () => nextStage(),
-  draw() { inView(dollView(), () => { drawShadow(); drawBear(); }); }
-};
 
 /* ===== 1. 고리: 반으로 접고 두 번 돌리기 ===== */
 const loopStage = (() => {
@@ -114,7 +99,8 @@ const loopStage = (() => {
 /* ===== 2. 귀: 모루 끝을 모두 고리에 통과시키고, 당겨서 길이 정하기 ===== */
 const earStage = (() => {
   const FIRST = 84, BEND = Math.PI * 14, view = spanView(-300, 200);
-  let phase, t, length, held, from;
+  let phase, t, length, held, from, pointed, tipMode, flipped;
+  const tipOf = side => { const pts = earPoints(side, length, 0, pointed); const q = pts[Math.ceil(length / 6) + 5]; return { x: q.x, y: q.y }; };
   // 위로 뻗은 모루가 t만큼 구부러져 안쪽으로 내려옴
   function bendPoints(side, k) {
     const pts = [], total = FIRST * 2 + BEND;
@@ -130,13 +116,17 @@ const earStage = (() => {
   const knot = () => { for (const side of [-1, 1]) drawWire([{ x: 0, y: -LOOP_R }, { x: side * EAR.x * 0.6, y: EAR.y - 4 }, { x: side * (EAR.x + 12), y: EAR.y + 6 }]); };
   return {
     title: '귀 만들기', view,
-    enter() { phase = 'through'; t = 0; length = FIRST; held = false; setMsg('두 끝을 내려 고리에 통과시켜요'); },
+    enter() { phase = 'through'; t = 0; length = FIRST; held = false; pointed = false; setMsg('두 끝을 내려 고리에 통과시켜요'); },
     down(w) {
       const p = toLocal(w, view());
       if (phase === 'through') {
         const g = bendPoints(1, t)[GRIP];
         if (dist({ x: Math.abs(p.x), y: p.y }, g) > 90) { setMsg('반짝이는 모루 끝을 잡아 주세요'); return false; }
-      } else from = { y: p.y, length };
+      } else {
+        // 귀 끝을 잡으면 모양 바꾸기(위로 콕 당기면 뾰족한 고양이 귀), 다른 곳은 길이 바꾸기
+        tipMode = [-1, 1].some(side => dist(p, tipOf(side)) < 46); flipped = false;
+        from = { y: p.y, length };
+      }
       held = true;
       return true;
     },
@@ -150,7 +140,12 @@ const earStage = (() => {
         }
         if (t > 0.9) {
           phase = 'pull'; t = 1; from = { y: p.y, length };
-          praiseAt(view(), { x: 0, y: 0 }, 'done', 1); setMsg('당기면 짧은 귀, 올리면 긴 귀'); setGo('이 귀로 할래요');
+          praiseAt(view(), { x: 0, y: 0 }, 'done', 1); setMsg('아래로 당기면 짧은 귀, 올리면 긴 귀. 귀 끝을 위로 콕 당기면 고양이 귀'); setGo('이 귀로 할래요');
+        }
+      } else if (tipMode) {
+        if (!flipped && from.y - p.y > 22) {
+          flipped = true; pointed = !pointed;
+          lapSound(pointed ? 4 : 2); buzz(FEEL.vibrate * 2); const v = view(); burst(0, v.y + (EAR.y - length) * v.s, 40, 14);
         }
       } else {
         const was = length > EAR.rabbit;
@@ -159,7 +154,7 @@ const earStage = (() => {
       }
     },
     up() { held = false; },
-    go() { if (phase === 'pull') { doll.earLength = length; nextStage(); } },
+    go() { if (phase === 'pull') { doll.earLength = length; doll.earType = pointed ? 'pointed' : 'round'; nextStage(); } },
     draw() {
       const v = view();
       inView(v, () => {
@@ -177,14 +172,17 @@ const earStage = (() => {
         }
         const out = 80 + (FIRST - length) * 1.2;   // 당긴 만큼 아래로 더 나옴
         for (const side of [-1, 1]) {
-          const ear = earPoints(side, length), end = ear[ear.length - 1];
+          const ear = earPoints(side, length, 0, pointed), end = ear[ear.length - 1];
           drawWire([...ear, ...smoothPath([[end.x, end.y], [side * 10, 8], [side * 13, 60], [side * 15, 70 + out]]).slice(1)], { shadow: true, end: true, wire: true });
         }
         knot(); drawLoop();
-        const name = length > EAR.rabbit ? '토끼 귀' : '곰 귀';
+        const name = pointed ? '고양이 귀' : length > EAR.rabbit ? '토끼 귀' : '곰 귀';
         ctx.font = '800 26px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#3d2415';
         ctx.fillText(name, 0, EAR.y - Math.max(95, length * 0.88 + 55));
-        if (!held) { drawGrab(0, 60 + out * 0.6); drawArrow(0, 78 + out * 0.6 + Math.sin(time * 4) * 8, Math.PI / 2); }
+        if (!held) {
+          drawGrab(0, 60 + out * 0.6); drawArrow(0, 78 + out * 0.6 + Math.sin(time * 4) * 8, Math.PI / 2);
+          const tip = tipOf(1); drawGrab(tip.x, tip.y); drawArrow(tip.x, tip.y - 34 + Math.sin(time * 4) * 6, -Math.PI / 2);
+        }
       });
     }
   };
@@ -333,7 +331,7 @@ function createFold({ title, pair, legs, foldText, doneText }) {
   const spot = i => ({ x: LIMBS[i].x + LIMBS[i].dx * tip[i], y: LIMBS[i].y + LIMBS[i].dy * tip[i] });
   const middle = i => ({ x: LIMBS[i].x + LIMBS[i].dx * 62, y: LIMBS[i].y + LIMBS[i].dy * 62 });
   function folded(i) {
-    doll.limbs[i] = clamp(1 + want[i] / LIMBS[i].wire, 0.9, 1.1);
+    doll.limbs[i] = clamp(1 + want[i] / LIMBS[i].wire, 0.8, 1.15);
     grabbed = -1; twisting = i; twist = createTwist(false);
     lapSound(1); buzz(FEEL.vibrate); setMsg('두 번 꼬아 고정해요');
   }
@@ -368,8 +366,9 @@ function createFold({ title, pair, legs, foldText, doneText }) {
       }
       if (grabbed < 0) return;
       const l = LIMBS[grabbed];
-      want[grabbed] = clamp((p.x - l.x) * l.dx + (p.y - l.y) * l.dy, -12, l.wire);
-      if (want[grabbed] <= -12) folded(grabbed);
+      const min = -0.2 * l.wire;     // 몸 안쪽까지 끌수록 짧아짐
+      want[grabbed] = clamp((p.x - l.x) * l.dx + (p.y - l.y) * l.dy, min, l.wire);
+      if (want[grabbed] <= min + 1) folded(grabbed);
     },
     up() {                    // 몸 가까이에서 손을 떼면 접힘, 아니면 그대로 멈춤
       if (grabbed >= 0 && want[grabbed] < 28) folded(grabbed);
@@ -392,6 +391,11 @@ function createFold({ title, pair, legs, foldText, doneText }) {
           if (i === grabbed) {  // 여기까지 접으라는 표시
             ctx.beginPath(); ctx.arc(LIMBS[i].x, LIMBS[i].y, 28, 0, TAU);
             ctx.setLineDash([3, 10]); ctx.lineWidth = 5; ctx.strokeStyle = want[i] < 28 ? '#ffe27a' : '#fff'; ctx.stroke(); ctx.setLineDash([]);
+            if (want[i] < 28) {      // 지금 놓으면 어떤 길이인지
+              const k = 1 + want[i] / LIMBS[i].wire, word = k < 0.88 ? '아주 짧게' : k < 0.97 ? '짧게' : k < 1.06 ? '보통' : '길게';
+              ctx.font = '800 24px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#fff';
+              ctx.strokeText(word, s.x, s.y - 40); ctx.fillStyle = '#3d2415'; ctx.fillText(word, s.x, s.y - 40);
+            }
           } else if (grabbed < 0) drawGrab(s.x, s.y);
         }
       });
@@ -413,6 +417,7 @@ const faceStage = (() => {
   let parts, grabbed, lift, chosen;
   const view = () => {        // 귀 끝부터 턱까지 보이게 함
     const top = EAR.y - Math.cos(EAR.a) * (doll.earLength + 40) - 8, bottom = 100, room = area.h - 90;
+    // 머리는 크기 배율 없이 그림(drawHead(false)). 붙인 자리는 완성 그림에서 머리 크기를 따라 커짐
     const s = Math.min(1.1, room / (bottom - top)); return { y: area.bottom - 90 - room / 2 - (top + bottom) / 2 * s, s };
   };
   const tray = i => toLocal({ x: [-75, 0, 75][i], y: area.bottom - 40 }, view());
@@ -491,7 +496,7 @@ const faceStage = (() => {
       const v = view();
       strokePath([{ x: -122, y: area.bottom - 40 }, { x: 122, y: area.bottom - 40 }], 76, '#d9ece5');
       inView(v, () => {
-        drawHead();
+        drawHead(false);
         for (const n of FACE_PARTS) drawFacePart(n, parts[n].x, parts[n].y);
       });
     }
@@ -514,40 +519,3 @@ const decoStage = {
   go: () => nextStage(),
   draw() { inView(dollView(), () => { drawShadow(); drawBear({ accessory: doll.accessory, keyring: doll.keyring }); }); }
 };
-
-/* ===== 완성 ===== */
-const doneStage = (() => {
-  let tilt, tiltV, squash, squashV;
-  const bear = () => { drawShadow(); drawBear({ accessory: doll.accessory, keyring: doll.keyring }); };
-  return {
-    get title() { return isRabbit() ? '모루 토끼 완성!' : '모루 곰 완성!'; },
-    enter() {
-      tilt = squash = tiltV = 0; squashV = -3;
-      setMsg(shelf.keep(doll) ? '보관함에 쏙! 톡톡 건드려 보세요' : '인형을 톡톡 건드려 보세요');
-      if (CAN_SAVE_IMAGE) setGo('이미지 저장');
-      $('alt').textContent = '하나 더 만들기'; $('alt').hidden = false;
-      $('order').hidden = false; areaDirty = true;
-      chime([784, 988, 1175, 1568]); burst(0, area.cy, 120, 50);
-    },
-    go: () => saveImage(doll, text => { if (stage === doneStage) setMsg(text); }),
-    alt: () => goStage(0),
-    down(w) {
-      const p = toLocal(w, dollView());
-      if (Math.abs(p.x) > 150 || Math.abs(p.y) > 240) return false;
-      tiltV += (p.x < 0 ? 1 : -1) * 2.2; squashV -= 1.6;
-      tone(700, 900, 0.08, 0.25); buzz(FEEL.vibrate);
-      return false;
-    },
-    step(dt) {
-      tiltV += (-tilt * 190 - tiltV * 4) * dt; tilt += tiltV * dt;
-      squashV += (-squash * 500 - squashV * 10) * dt; squash += squashV * dt;
-    },
-    draw() {
-      inView(dollView(), () => {
-        ctx.translate(0, 225); ctx.rotate(clamp(tilt, -0.35, 0.35));
-        const q = clamp(squash, -0.2, 0.2); ctx.scale(1 - q, 1 + q); ctx.translate(0, -225);
-        bear();
-      });
-    }
-  };
-})();
