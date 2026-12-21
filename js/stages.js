@@ -190,7 +190,7 @@ const earStage = (() => {
   };
 })();
 
-/* ===== 3. 귀 고정: 손가락을 넣고 귀를 오른쪽으로 두 번씩 꼬기 ===== */
+/* ===== 3. 귀 고정: 손가락을 넣고 귀를 두 번씩 꼬기 (설명서에 방향이 없어 어느 쪽이든 됨) ===== */
 const earTwistStage = (() => {
   const view = () => spanView(Math.min(-165, EAR.y - doll.earLength - 75), 170)();
   let now, twist, results;
@@ -198,20 +198,19 @@ const earTwistStage = (() => {
   return {
     title: '귀 고정하기', view,
     enter() {
-      now = 0; twist = createTwist(true); results = [];
-      setDots([], 2); setMsg('귀를 오른쪽으로 두 번 꼬아요');
+      now = 0; twist = createTwist(false); results = [];
+      setDots([], 2); setMsg('귀를 두 번 꼬아 고정해요');
     },
     get center() { return middle(now); },
     down(w) { if (now > 1) return false; twist.down(); this.move(w); return true; },
     move(w) {
       if (now > 1) return;
       twist.move(toLocal(w, view()), middle(now));
-      if (twist.wrongWay) setMsg('반대예요! 오른쪽으로 돌려요');
       if (twist.t < 1) return;
       results.push('perfect'); setDots(results, 2); praiseAt(view(), middle(now), 'perfect', now);
-      now++; twist = createTwist(true);
+      now++; twist = createTwist(false);
       if (now > 1) { setMsg('귀가 튼튼하게 고정됐어요!'); later(1.3, nextStage); }
-      else setMsg('다른 귀도 오른쪽으로 두 번 꼬아요');
+      else setMsg('다른 귀도 두 번 꼬아요');
     },
     up() {},
     draw() {
@@ -225,7 +224,7 @@ const earTwistStage = (() => {
   };
 })();
 
-/* ===== 4·5·8. 길을 따라 양쪽을 한 번씩 두르기: 얼굴과 몸통 ===== */
+/* ===== 길을 따라 양쪽을 한 번씩 두르기: 얼굴과 몸통 ===== */
 function createWrap({ title, paths, view, firstText, secondText, doneText, paint }) {
   let side, follow, rope, held, pointer, results, finish;
   const counts = () => paths.map((p, i) => i < side ? 999 : i === side ? follow.count : 0);
@@ -272,8 +271,8 @@ function createWrap({ title, paths, view, firstText, secondText, doneText, paint
   };
 }
 const faceWrapStage = createWrap({
-  title: '얼굴 두르기', paths: FACE_PATHS, view: () => spanView(Math.min(-165, EAR.y - doll.earLength - 45), 175)(),
-  firstText: '오른쪽 모루를 잡고 얼굴에 둘러요', secondText: '왼쪽 모루도 반대로 한 번 둘러요', doneText: '동그란 얼굴 완성!',
+  title: '얼굴 만들기', paths: FACE_PATHS, view: () => spanView(Math.min(-165, EAR.y - doll.earLength - 45), 175)(),
+  firstText: '오른쪽 모루를 뒤로 감아 귀 가운데로 넘겨요', secondText: '왼쪽 모루도 똑같이 감아요. 양쪽 길이가 같게!', doneText: '동그란 얼굴 완성!',
   paint({ counts, finish, side, rest }) {
     // 기다리는 모루와 앞 고리에 넣고 남은 모루는 얼굴 뒤로 늘어짐
     for (const i of [0, 1]) if (i !== side) {
@@ -287,15 +286,47 @@ const faceWrapStage = createWrap({
   }
 });
 const bodyWrapStage = createWrap({
-  title: '몸통 감기', paths: BODY_PATHS, view: spanView(-200, 250, 0.82),
-  firstText: '남은 모루를 어깨 너머로 감아요', secondText: '반대쪽도 어깨 너머로 한 번 감아요', doneText: '남은 끝은 귀여운 꼬리가 됐어요!',
-  paint({ counts, finish, rest }) {
-    if (finish > 0.95) drawBody(); else drawBodyWraps(counts, { tail: finish, rest, shadow: true });
+  title: '몸통 X자로 감기', paths: BODY_PATHS, view: spanView(-200, 250, 0.82),
+  firstText: '오른쪽 모루를 엇갈려 뒤로 보내요', secondText: '왼쪽 모루도 엇갈려 X자로 뒤로 보내요', doneText: 'X자 몸통 완성! 이제 꼬리예요',
+  paint({ counts, finish, side, rest }) {
+    // 아직 감지 않은 모루는 엉덩이에서 늘어짐
+    for (const i of [0, 1]) if (i > side) {
+      const s = i ? -1 : 1;
+      drawWire(hangPoints(s * 20, 118, s * 46, 96), { shadow: true, end: true, wire: true });
+    }
+    if (finish > 0.95) { drawTail(0); drawBody(false); }
+    else drawBodyWraps(counts, { tail: side > 1 ? 0 : null, rest, shadow: true });
     drawHeadOnTop();
   }
 });
 
-/* ===== 6·7. 팔과 다리: 하나씩 접고 오른쪽으로 두 번 돌리기 ===== */
+/* ===== 꼬리: 남은 모루를 빙글빙글 돌려 동그랗게 뭉치기 ===== */
+const tailStage = (() => {
+  const view = spanView(-200, 250, 0.82);
+  let twist, shown, done;
+  return {
+    title: '꼬리 만들기', view,
+    enter() { twist = createTwist(false); shown = 0; done = false; setDots([], 1); setMsg('남은 모루를 빙글빙글 돌려 꼬리로 뭉쳐요'); },
+    down(w) { if (done) return false; twist.down(); this.move(w); return true; },
+    move(w) {
+      if (done) return;
+      twist.move(toLocal(w, view()), TAIL);
+      if (twist.t < 1) return;
+      done = true; setDots(['perfect'], 1); praiseAt(view(), TAIL, 'perfect', 2);
+      setMsg('동그란 꼬리 완성!'); later(1.4, nextStage);
+    },
+    up() {},
+    step(dt) { shown += (twist.t - shown) * Math.min(1, dt * 12); },
+    draw() {
+      inView(view(), () => {
+        drawTail(shown); drawBody(false); drawHeadOnTop();
+        if (!done) drawTurnGuide(TAIL, 58, twist.t, twist.angle);
+      });
+    }
+  };
+})();
+
+/* ===== 팔과 다리: 하나씩 접고 두 번 꼬아 고정하기 (설명서에 방향이 없어 어느 쪽이든 됨) ===== */
 function createFold({ title, pair, legs, foldText, doneText }) {
   const view = spanView(-200, 310, 0.82);
   let twisting, twist, tip, want, done, grabbed, results;
@@ -303,8 +334,8 @@ function createFold({ title, pair, legs, foldText, doneText }) {
   const middle = i => ({ x: LIMBS[i].x + LIMBS[i].dx * 62, y: LIMBS[i].y + LIMBS[i].dy * 62 });
   function folded(i) {
     doll.limbs[i] = clamp(1 + want[i] / LIMBS[i].wire, 0.9, 1.1);
-    grabbed = -1; twisting = i; twist = createTwist(true);
-    lapSound(1); buzz(FEEL.vibrate); setMsg('오른쪽으로 두 번 돌려 고정해요');
+    grabbed = -1; twisting = i; twist = createTwist(false);
+    lapSound(1); buzz(FEEL.vibrate); setMsg('두 번 꼬아 고정해요');
   }
   return {
     title, view,
@@ -328,7 +359,6 @@ function createFold({ title, pair, legs, foldText, doneText }) {
       if (twisting >= 0) {
         const i = twisting;
         twist.move(p, middle(i));
-        if (twist.wrongWay) setMsg('반대예요! 오른쪽으로 돌려요');
         if (twist.t < 1) return;
         done[i] = true; twisting = -1;
         results.push('perfect'); setDots(results, 2); praiseAt(view(), middle(i), 'perfect', results.length);
@@ -369,10 +399,10 @@ function createFold({ title, pair, legs, foldText, doneText }) {
   };
 }
 const armStage = createFold({
-  title: '팔 만들기', pair: [0, 1], legs: false, foldText: '반짝이는 곳을 얼굴 아래로 접어요', doneText: '양쪽 팔 완성!'
+  title: '팔 만들기', pair: [0, 1], legs: false, foldText: '반짝이는 곳을 얼굴 아래로 접어요. 짧을수록 귀여워요', doneText: '짧고 귀여운 팔 완성!'
 });
 const legStage = createFold({
-  title: '다리 만들기', pair: [2, 3], legs: true, foldText: '반짝이는 곳을 팔 아래로 접어요', doneText: '양쪽 다리 완성!'
+  title: '다리 만들기', pair: [2, 3], legs: true, foldText: '반짝이는 곳을 팔 아래로 접어요. 다리도 짧게!', doneText: '양쪽 다리 완성!'
 });
 
 /* ===== 얼굴 붙이기 ===== */

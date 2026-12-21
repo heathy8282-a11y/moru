@@ -58,9 +58,10 @@ function hangPoints(x0, y0, x1, length) {
 }
 
 /* ===== 팔다리: 팔은 목에서, 다리는 골반에서 나옴. wire는 접기 전 길이 ===== */
+// 설명서: 팔다리는 짧아야 귀여워요
 const LIMBS = [
-  { ...NECK, a: Math.PI - 0.42, wire: 200 }, { ...NECK, a: 0.42, wire: 200 },
-  { ...HIP, a: Math.PI - 1.08, wire: 180 }, { ...HIP, a: 1.08, wire: 180 }
+  { ...NECK, a: Math.PI - 0.42, wire: 172 }, { ...NECK, a: 0.42, wire: 172 },
+  { ...HIP, a: Math.PI - 1.08, wire: 158 }, { ...HIP, a: 1.08, wire: 158 }
 ].map(l => ({ ...l, dx: Math.cos(l.a), dy: Math.sin(l.a) }));
 // tip: 잡고 접는 자리가 몸에서 떨어진 거리. 접을수록 0에 가까워짐
 function limbPoints(i, tip, spin = 0) {
@@ -95,20 +96,29 @@ function drawTrunk() {
   for (const x of [-12, 12]) drawWire([{ x, y: NECK.y - 8 }, { x: x * 1.2, y: 68 }, { x: x * 0.8, y: HIP.y + 4 }]);
 }
 
-/* ===== 몸통: 뒤에서 어깨로 넘겨 앞을 비스듬히 지나 뒤로 한 번 ===== */
-const BODY_KNOTS = [[116, 2], [72, 22], [12, 64], [-40, 100], [-50, 110, 1], [-16, 122, 1], [36, 118, 1]];
+/* ===== 몸통: 남은 모루를 배 앞에서 X자로 엇갈려 반대쪽 겨드랑이 뒤로 보냄 =====
+   오른쪽 모루는 엉덩이 오른쪽에서 왼쪽 위로, 왼쪽 모루는 반대로 가서 X자가 됨 */
+const BODY_KNOTS = [[20, 118], [12, 100], [-16, 72], [-42, 44], [-56, 30, 1], [-40, 66, 1], [-8, 104, 1], [14, 124, 1]];
 const BODY_PATHS = [smoothPath(BODY_KNOTS, 1), smoothPath(BODY_KNOTS, -1)];
-const bodyBack = side => smoothPath([[14, 100], [70, 60], [104, 26], [116, 2]], side);   // 등에서 어깨까지
-function drawTail(t = 1) {    // 남은 끝은 꼬리로
-  if (t > 0.05) drawWire(smoothPath([[16, 118], [52, 134], [lerp(52, 88, t), lerp(134, 136, t)], [lerp(52, 108, t), lerp(134, 118, t)]]), { end: true });
+const TAIL = { x: 68, y: 114, r: 22 };   // 오른쪽 엉덩이 옆으로 살짝 보임
+// 남은 모루를 뭉쳐 꼬리로. t가 0이면 두 가닥이 삐져나와 있고, 1이면 동그랗게 뭉친 꼬리
+function drawTail(t = 1) {
+  const r = TAIL.r * smooth(t);
+  for (const k of [0, 1]) {
+    const len = 1 - t;
+    if (len < 0.04) continue;
+    const bend = k ? -1 : 1;
+    drawWire(smoothPath([[14, 124], [lerp(TAIL.x, 40, len), lerp(TAIL.y, 134, len) + bend * 6 * len],
+      [lerp(TAIL.x, 74, len), lerp(TAIL.y, 140 - bend * 16, len)]]), { end: true });
+  }
+  if (r > 2) drawFurBall(TAIL.x, TAIL.y, r, r * 0.92, 10);
 }
 // 다 감은 쪽은 어깨에 바짝 당겨 붙임
 const pullTight = p => { const over = Math.max(0, Math.abs(p.x) - 46); return { x: Math.sign(p.x) * (Math.abs(p.x) - over * 0.85), y: p.y + over * 0.25 }; };
 // counts: 양쪽 모루를 어디까지 감았는지, rest: 손에 들린 모루 그리기(뒤쪽인지)
-function drawBodyWraps(counts, { tail = 0, rest = () => {}, shadow = false } = {}) {
+function drawBodyWraps(counts, { tail = null, rest = () => {}, shadow = false } = {}) {
   const runs = BODY_PATHS.map((p, i) => pathRuns(p, counts[i]));
-  drawTail(tail);
-  BODY_PATHS.forEach((p, i) => { if (counts[i] < 999) drawWire(bodyBack(i ? -1 : 1)); });
+  if (tail !== null) drawTail(tail);
   for (const r of runs) if (r[1]) drawWire(r[1].pts);
   rest(true);
   LIMBS.forEach((_, i) => drawWire(limbPoints(i, foldedTip(i)), { shadow }));
@@ -118,11 +128,12 @@ function drawBodyWraps(counts, { tail = 0, rest = () => {}, shadow = false } = {
   runs.forEach((r, i) => { if (r[0]) drawWire(counts[i] < 999 ? r[0].pts : r[0].pts.map(pullTight)); });
   rest(false);
 }
-function drawBody() {
+// withTail이 false면 꼬리 없이 그림 (꼬리 만드는 동안 꼬리는 따로 그림)
+function drawBody(withTail = true) {
   const mid = 110;
   ctx.save(); ctx.translate(0, mid);
-  drawSprite(`body|${doll.color}|${doll.limbs.map(v => v.toFixed(2))}`, 330, 330, () => {
-    ctx.save(); ctx.translate(0, -mid); drawBodyWraps([999, 999], { tail: 1 }); ctx.restore(); shade(185);
+  drawSprite(`body|${doll.color}|${doll.limbs.map(v => v.toFixed(2))}|${withTail}`, 330, 330, () => {
+    ctx.save(); ctx.translate(0, -mid); drawBodyWraps([999, 999], { tail: withTail ? 1 : null }); ctx.restore(); shade(185);
   });
   ctx.restore();
 }

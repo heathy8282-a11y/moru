@@ -1,7 +1,7 @@
 'use strict';
 
 /* ===== 단계 전환 ===== */
-const STAGES = [colorStage, loopStage, earStage, earTwistStage, faceWrapStage, armStage, legStage, bodyWrapStage, faceStage, decoStage, doneStage];
+const STAGES = [colorStage, loopStage, earStage, earTwistStage, faceWrapStage, armStage, legStage, bodyWrapStage, tailStage, faceStage, decoStage, doneStage];
 let stageNo = 0, stage = null, goingTo = null, fade = 1, timer = null;
 let pointerId = null;
 
