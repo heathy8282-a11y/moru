@@ -66,9 +66,11 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .size-pick output { display: block; text-align: center; font-weight: 700; font-size: 16px; }
 
 .panel {
-  max-height: 48vh; overflow: auto; padding: 10px 16px calc(env(safe-area-inset-bottom) + 12px);
+  display: flex; flex-direction: column; max-height: 48vh; overflow: auto; padding: 10px 16px calc(env(safe-area-inset-bottom) + 12px);
   background: var(--paper); border-radius: 20px 20px 0 0; box-shadow: 0 -2px 12px rgba(46, 41, 36, .08);
 }
+#extra { flex: 0 1 auto; min-height: 0; overflow: auto; }   /* 안내가 길면 여기만 넘겨 보고, 도구·버튼은 늘 보이게 */
+#msg, #tools, #actions { flex: none; }
 .msg { margin: 0 0 8px; min-height: 3em; font-size: 15px; line-height: 1.5; text-align: center; }   /* 글이 바뀌어도 작업판이 덜 흔들리게 */
 .small, .soon { margin: 4px 0; color: var(--text-3); font-size: 13px; line-height: 1.5; text-align: center; }
 .soon { padding: 6px 10px; border-radius: 10px; background: var(--card); }
@@ -99,6 +101,16 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .small.tip { color: var(--wine); font-weight: 500; }
 .chip.tool { min-height: 48px; padding: 0 18px; font-size: 15px; font-weight: 700; }
 .chip.tool small { color: var(--text-3); font-weight: 400; }
+
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 0; }
+.tool-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px;
+  padding: 6px 4px; border: 2px solid var(--line); border-radius: 14px; background: var(--card);
+  color: var(--dark); font-size: 14px; font-weight: 700;
+}
+.tool-btn .ico { display: block; line-height: 0; }
+.tool-btn[aria-pressed="true"] { background: var(--dark); border-color: var(--dark); color: var(--on-dark); box-shadow: 0 2px 8px rgba(46, 41, 36, .25); }
+.tool-btn:active { transform: scale(.97); }
 
 .threads { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
 .spool, .swatch {

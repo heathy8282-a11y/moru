@@ -72,16 +72,18 @@ function softClamp(x, y) {
 }
 
 /* ===== 칸 기록: 건이 지나간 칸에 실 칸 번호를 남김 ===== */
-// 실 한 줄은 0.8cm지만 칸은 1cm라서, 칸 가운데가 줄에서 0.55cm 안이면 기록함
-// (칸 경계를 따라 쏴도 칸이 꼭 한 줄은 기록되게)
-const GUN_R = 0.55;     // 건 한 줄이 칸을 채우는 반지름(cm)
+// 실 한 줄은 0.8cm지만 칸은 1cm라서, 칸 가운데가 줄에서 (폭/2 + 0.15)cm 안이면 기록함
+// (칸 경계를 따라 쏴도 칸이 꼭 한 줄은 기록되게. 0.8cm 줄이면 0.55)
+const LINE_W = 0.8, WIDE_W = 3;   // 선 쏘기, 넓게 쏘기 폭(cm)
+const strokeW = st => st.w || LINE_W;
+const markR = st => strokeW(st) / 2 + 0.15;
 function segDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
   const t = L ? clamp(((px - ax) * dx + (py - ay) * dy) / L, 0, 1) : 0;
   return Math.hypot(px - ax - dx * t, py - ay - dy * t);
 }
 function markStroke(grid, st) {
-  const N = boardN(), p = st.p;
+  const N = boardN(), p = st.p, GUN_R = markR(st);
   for (let k = 0; k < p.length; k += 2) {
     const ax = p[k], ay = p[k + 1], bx = p[k + 2] ?? ax, by = p[k + 3] ?? ay;
     const i0 = Math.max(0, Math.floor(Math.min(ax, bx) - GUN_R)), i1 = Math.min(N - 1, Math.floor(Math.max(ax, bx) + GUN_R));
@@ -131,7 +133,12 @@ function loadDraft() {
     s.slots = (Array.isArray(d.slots) ? d.slots : []).filter(n => Number.isInteger(n) && YARN[n]).slice(0, CONFIG.maxColors);
     s.strokes = (Array.isArray(d.strokes) ? d.strokes : [])
       .filter(st => st && Number.isInteger(st.s) && st.s >= 0 && st.s < s.slots.length && Array.isArray(st.p) && st.p.every(Number.isFinite))
-      .map(st => ({ s: st.s, p: shift(st.p) }));
+      .map(st => {
+        const o = { s: st.s, p: shift(st.p) };
+        if (Number.isFinite(st.w) && st.w >= 0.5 && st.w <= 4) o.w = st.w;   // 넓게 쏘기 폭
+        if (Number.isInteger(st.g)) o.g = st.g;                              // 영역 채우기 묶음
+        return o;
+      });
     const N = CONFIG.products[d.product].board;
     s.guide = !move && typeof d.guide === 'string' && d.guide.length === N * N && /^[a-l.]+$/.test(d.guide) ? d.guide : null;
     s.guideColors = clamp(d.guideColors | 0 || 3, 1, CONFIG.maxColors);
@@ -231,6 +238,8 @@ const gunSound = (() => {
 /* ===== 화면 틀: 안내 글, 버튼 ===== */
 function setMsg(text) { $('msg').textContent = text; }
 function setExtra(...nodes) { $('extra').replaceChildren(...nodes.filter(Boolean)); }
+// 도구 버튼: 안내 글이 길어도 늘 보이게 아래 버튼 바로 위에 따로 둠
+function setTools(...nodes) { $('tools').replaceChildren(...nodes.filter(Boolean)); }
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {

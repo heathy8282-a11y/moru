@@ -49,9 +49,11 @@ function drawLoop(c, x, y, k, hex, rnd, sz = 1) {
   c.restore();
 }
 
-// 건 한 줄 = 실 한 줄. 폭 GUN_W(cm) 안에 작은 고리를 촘촘히 섞어 찍어 복슬하게 보이게 함
-const GUN_W = 0.8, STEP_CM = 0.09, PER_STEP = 2, LOOP_SZ = 0.62;
-const SPREAD = GUN_W / 2 - 0.2;        // 고리 가운데가 줄 가운데에서 벗어나는 최대 거리 (고리 반지름만큼 빼서 바깥 끝이 0.8cm)
+// 건 한 줄 = 실 한 줄. 줄 폭(선 쏘기 0.8cm) 안에 작은 고리를 촘촘히 섞어 찍어 복슬하게 보이게 함
+// 폭이 넓으면(넓게 쏘기 3cm) 같은 고리를 폭에 맞춰 더 많이 찍어 같은 실처럼 보이게 함
+const STEP_CM = 0.09, LOOP_SZ = 0.62;
+const spreadOf = w => w / 2 - 0.2;     // 고리 가운데가 줄 가운데에서 벗어나는 최대 거리 (고리 반지름만큼 빼서 바깥 끝이 폭과 같게)
+const perStep = w => Math.max(2, Math.round(2 * w / LINE_W));
 const carry = new WeakMap();   // 획마다 다음 고리까지 남은 거리
 // 획의 점 idx → idx+1 구간에 고리를 찍음. 처음부터 다시 그려도 같은 모양이 나옴
 function stampSegment(c, k, st, idx) {
@@ -61,9 +63,10 @@ function stampSegment(c, k, st, idx) {
   const len = Math.hypot(bx - ax, by - ay);
   const rnd = seeded((ax * 1000 + ay * 7919 + idx * 104729) | 0);
   const nx = len ? -(by - ay) / len : 0, ny = len ? (bx - ax) / len : 1;
+  const w = strokeW(st), SPREAD = spreadOf(w), PER_STEP = perStep(w);
   let d = idx === 0 ? 0 : (carry.get(st) ?? 0);
   if (len === 0 && idx === 0) {          // 콕 한 번: 동그란 털 한 송이
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0, n = Math.round(9 * (w / LINE_W) ** 2); i < n; i++) {
       const a = rnd() * TAU, r = Math.sqrt(rnd()) * SPREAD;
       drawLoop(c, (ax + Math.cos(a) * r) * k, (ay + Math.sin(a) * r) * k, k, hex, rnd, LOOP_SZ);
     }
@@ -101,18 +104,23 @@ function stampBackSegment(c, k, st, idx) {
   const nx = len ? -(by - ay) / len : 0, ny = len ? (bx - ax) / len : 1;
   const ux = len ? (bx - ax) / len : 1, uy = len ? (by - ay) / len : 0;
   c.lineCap = 'round';
-  const x1 = ax * k, y1 = ay * k, x2 = bx * k, y2 = by * k, w = GUN_W * 0.78;   // 뒷면 실땀은 털보다 조금 가늚
-  c.strokeStyle = shade(hex, -0.08); c.lineWidth = w * k;
-  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 + ux * 0.01, y2 + uy * 0.01); c.stroke();
-  c.strokeStyle = shade(hex, 0.22); c.lineWidth = 0.1 * k;             // 실 윗면 반짝
-  const hl = w * 0.22 * k;
-  c.beginPath(); c.moveTo(x1 - nx * hl, y1 - ny * hl); c.lineTo(x2 - nx * hl, y2 - ny * hl); c.stroke();
-  c.strokeStyle = 'rgba(40, 28, 16, .28)'; c.lineWidth = Math.max(0.6, 0.05 * k);   // 땀 자국
+  // 실땀 한 줄 폭 0.62cm. 넓게 쏘기는 여러 줄을 틈 없이 붙여 쏜 모습
+  const W = strokeW(st), rows = Math.max(1, Math.round(W / 0.75)), w = W === LINE_W ? LINE_W * 0.78 : W / rows;
   const start = Math.ceil(((ax * ux + ay * uy) / 0.3)) * 0.3 - (ax * ux + ay * uy);   // 위치에 따라 고정된 간격
-  const half = w * 0.42 * k;
-  for (let d = start; d <= len; d += 0.3) {
-    const x = (ax + ux * d) * k, y = (ay + uy * d) * k;
-    c.beginPath(); c.moveTo(x - nx * half, y - ny * half); c.lineTo(x + nx * half, y + ny * half); c.stroke();
+  for (let r = 0; r < rows; r++) {
+    const o = (r - (rows - 1) / 2) * w;
+    const x1 = (ax + nx * o) * k, y1 = (ay + ny * o) * k, x2 = (bx + nx * o) * k, y2 = (by + ny * o) * k;
+    c.strokeStyle = shade(hex, -0.08); c.lineWidth = (rows > 1 ? w * 1.04 : w) * k;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 + ux * 0.01, y2 + uy * 0.01); c.stroke();
+    c.strokeStyle = shade(hex, 0.22); c.lineWidth = 0.1 * k;             // 실 윗면 반짝
+    const hl = w * 0.22 * k;
+    c.beginPath(); c.moveTo(x1 - nx * hl, y1 - ny * hl); c.lineTo(x2 - nx * hl, y2 - ny * hl); c.stroke();
+    c.strokeStyle = 'rgba(40, 28, 16, .28)'; c.lineWidth = Math.max(0.6, 0.05 * k);   // 땀 자국
+    const half = w * 0.42 * k;
+    for (let d = start; d <= len; d += 0.3) {
+      const x = (ax + ux * d + nx * o) * k, y = (ay + uy * d + ny * o) * k;
+      c.beginPath(); c.moveTo(x - nx * half, y - ny * half); c.lineTo(x + nx * half, y + ny * half); c.stroke();
+    }
   }
 }
 function renderBack(cv, k, withDots = true) {
@@ -142,7 +150,7 @@ function drawBackDot(c, x, y, k, hex, grow = 1) {
 // state.shave: 칸마다 '1'이면 짧게 민 곳
 const pileCache = { key: '', long: null, short: null };
 function pileLayers(px, k) {
-  const key = `${px}|${k}|${state.strokes.length}|${state.slots.join()}|${state.strokes.reduce((a, st) => a + st.p.length, 0)}`;
+  const key = `${px}|${k}|${state.strokes.length}|${state.slots.join()}|${state.strokes.reduce((a, st) => a + st.p.length + strokeW(st), 0)}`;
   if (pileCache.key !== key) {
     const make = sh => { const cv = document.createElement('canvas'); cv.width = cv.height = px; shortPile = sh; renderYarn(cv, k); shortPile = false; return cv; };
     pileCache.long = make(false); pileCache.short = make(true); pileCache.key = key;
