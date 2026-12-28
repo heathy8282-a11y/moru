@@ -1,0 +1,481 @@
+'use strict';
+/* ===== 단계 1~10 ===== */
+const canvas = $('c'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, dpr = 1, time = 0;
+let geo = { k: 10, ox: 0, oy: 0, B: 300 };
+let yarnCv = document.createElement('canvas'), yarnDirty = true;
+
+function layout() {
+  const box = $('work').getBoundingClientRect();
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = box.width; H = box.height;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const N = boardN(), B = Math.max(100, Math.min(W, H) - 24);
+  geo = { k: B / N, B, ox: (W - B) / 2, oy: (H - B) / 2 };
+  yarnDirty = true;
+}
+const toCm = p => ({ x: (p.x - geo.ox) / geo.k, y: (p.y - geo.oy) / geo.k });
+function yarnLayer() {
+  const px = Math.ceil(geo.B * dpr);
+  if (yarnCv.width !== px) { yarnCv.width = yarnCv.height = px; yarnDirty = true; }
+  if (yarnDirty) { renderYarn(yarnCv, geo.k * dpr); yarnDirty = false; }
+  return yarnCv;
+}
+
+/* 작업판 그리기 도우미 */
+function drawBoard(opts = {}) {
+  const { k, ox, oy, B } = geo, N = boardN();
+  // 나무 틀(작업용 프레임)
+  ctx.fillStyle = '#b8875a';
+  ctx.beginPath(); ctx.roundRect(ox - 12, oy - 12, B + 24, B + 24, 6); ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, .15)'; ctx.fillRect(ox - 12, oy - 12, B + 24, 3);
+  drawFabric(ctx, ox, oy, B, B, k);
+  if (opts.guide && state.guide) {
+    ctx.globalAlpha = opts.guide;
+    for (let n = 0; n < state.guide.length; n++) {
+      const ch = state.guide[n];
+      if (ch === '.') continue;
+      ctx.fillStyle = YARN[ch.charCodeAt(0) - 97].hex;
+      ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k + 0.5, k + 0.5);
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (isMirror()) {
+    const m = product(), cx = ox + B / 2, cy = oy + B / 2;
+    ctx.fillStyle = 'rgba(120, 140, 150, .18)';
+    ctx.beginPath(); ctx.arc(cx, cy, m.glass / 2 * k, 0, TAU); ctx.fill();
+    ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(70, 60, 50, .55)';
+    ctx.beginPath(); ctx.arc(cx, cy, m.glass / 2 * k, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(70, 60, 50, .3)';
+    ctx.beginPath(); ctx.arc(cx, cy, (m.glass / 2 + m.rim) * k, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, m.maxOuter / 2 * k, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(70, 60, 50, .6)'; ctx.font = '600 13px "Noto Sans KR", sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText('거울 자리 20cm', cx, cy + 5); ctx.textAlign = 'left';
+  }
+}
+
+/* ===== 1. 만들 것 고르기 ===== */
+const chooseStep = {
+  enter() {
+    $('choose').hidden = false;
+    for (const b of document.querySelectorAll('#choose [data-product]')) {
+      b.querySelector('.price').textContent = won(CONFIG.price[b.dataset.product]);
+      b.setAttribute('aria-pressed', String(state.product === b.dataset.product));
+    }
+    refresh();
+  },
+  leave() { $('choose').hidden = true; },
+  pick(kind) {
+    if (state.product !== kind) {
+      const had = state.strokes.length || state.guide;
+      state.product = kind; state.strokes = []; state.guide = null;
+      if (photoImg) fitPhoto(photoImg);
+      if (had) setMsg('작업판 크기가 달라져서 쏜 털은 비웠어요');
+    }
+    tone(660, 990, 0.12, 0.2); buzz(10);
+    layout(); this.enter();
+  },
+  draw() {},
+  refresh() {}
+};
+function refresh() {
+  const s = steps[state.step - 1];
+  if (s.refresh) s.refresh();
+}
+chooseStep.refresh = () => {
+  for (const b of document.querySelectorAll('#choose [data-product]')) b.setAttribute('aria-pressed', String(state.product === b.dataset.product));
+  if (!state.product) setMsg('무엇을 만들까요? 만들기 체험은 무료이고, 주문할 때만 결제해요');
+  else setMsg(`${product().name} · 기본 ${won(CONFIG.price[state.product])} (실 ${CONFIG.baseColors}색 포함)`);
+  setExtra();
+  setActions([{ label: '이걸로 만들기', disabled: !state.product, on: () => go(2) }]);
+};
+
+/* ===== 자리만 있는 단계 (다음 차례에 만들 것) ===== */
+function placeholder(text, opts = {}) {
+  return {
+    enter() {
+      setMsg(text);
+      setExtra(el('p', { class: 'soon' }, '이 단계는 준비 중이라 빨리 넘길 수 있어요'));
+      setActions([{ label: opts.button || '빨리 넘기기', on: () => { if (opts.onSkip) opts.onSkip(); go(state.step + 1); } }]);
+    },
+    draw() { (opts.draw || (() => { drawBoard({ guide: 0.25 }); ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B); }))(); }
+  };
+}
+
+/* ===== 3. 사진 넣기 → 빔프로젝터 ===== */
+const photoStep = (() => {
+  let light = 0, lightTo = 0, pts = new Map(), start = null, busy = false;
+  function regen() { state.guide = makeGuide(); }
+  function colorChips() {
+    const wrap = el('div', { class: 'chips', role: 'group', 'aria-label': '사진에서 뽑을 색 수' });
+    for (let n = 1; n <= CONFIG.maxColors; n++) {
+      const extra = Math.max(0, n - CONFIG.baseColors) * CONFIG.price.extraColor;
+      wrap.append(el('button', {
+        type: 'button', class: 'chip', 'aria-pressed': String(state.guideColors === n),
+        on: () => { state.guideColors = n; regen(); tone(520 + n * 60, 520 + n * 60, 0.08, 0.15); show(); }
+      }, `${n}색`, extra ? el('small', {}, ` +${won(extra)}`) : null));
+    }
+    return wrap;
+  }
+  function show() {
+    if (!state.hasPhoto || !photoImg) {
+      setMsg('직접 찍었거나 사용 권리가 있는 사진만 올려 주세요. 연예인이나 캐릭터 사진은 제작할 수 없어요.');
+      setExtra(el('p', { class: 'small' }, '사진은 이 휴대폰 안에서만 쓰여요. 주문하지 않으면 공방으로 보내지 않아요.'));
+      setActions([
+        { label: '사진 없이 그리기', kind: 'light', on: () => { state.guide = null; go(4); } },
+        { label: busy ? '사진 여는 중…' : '사진 올리기', disabled: busy, on: () => $('file').click() }
+      ]);
+      return;
+    }
+    setMsg('한 손가락으로 옮기고, 두 손가락으로 크기를 바꿔요. 털로 쏘기 좋게 색 덩어리로 바꿔 보여 줘요');
+    setExtra(colorChips());
+    setActions([
+      { label: '다른 사진', kind: 'light', on: () => $('file').click() },
+      { label: '이 밑그림으로', on: () => go(4) }
+    ]);
+  }
+  $('file').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    busy = true; show();
+    try {
+      const { img, dataUrl } = await shrinkPhoto(f);
+      photoImg = img; state.hasPhoto = true; fitPhoto(img); regen();
+      const kept = savePhoto(dataUrl);
+      light = 0; lightTo = 1; clickSound(); buzz(15);
+      saveDraft();
+      busy = false; show();
+      if (!kept) setMsg('사진이 커서 임시 저장은 못 했어요. 나갔다 오면 다시 올려 주세요');
+    } catch (err) {
+      busy = false; show(); setMsg('이 사진은 열 수 없어요. 다른 사진을 골라 주세요');
+    }
+  });
+  return {
+    enter() { light = state.hasPhoto && photoImg ? 1 : 0; lightTo = light; pts.clear(); show(); },
+    leave() { saveDraft(); },
+    down(e, p) {
+      if (!state.hasPhoto || !photoImg) return;
+      pts.set(e.pointerId, p);
+      start = { pts: new Map([...pts].map(([k, v]) => [k, { ...v }])), photo: { ...state.photo } };
+    },
+    move(e, p) {
+      if (!pts.has(e.pointerId) || !start) return;
+      pts.set(e.pointerId, p);
+      const ids = [...start.pts.keys()].filter(id => pts.has(id));
+      const k = geo.k, ph = start.photo;
+      if (ids.length >= 2) {
+        const [a, b] = ids, a0 = start.pts.get(a), b0 = start.pts.get(b), a1 = pts.get(a), b1 = pts.get(b);
+        const scale = clamp(Math.hypot(a1.x - b1.x, a1.y - b1.y) / Math.max(10, Math.hypot(a0.x - b0.x, a0.y - b0.y)), 0.2, 6);
+        const w = clamp(ph.w * scale, boardN() * 0.3, boardN() * 4);
+        const m0 = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 }, m1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 };
+        state.photo = { x: ph.x + (m1.x - m0.x) / k, y: ph.y + (m1.y - m0.y) / k, w };
+      } else if (ids.length === 1) {
+        const p0 = start.pts.get(ids[0]), p1 = pts.get(ids[0]);
+        state.photo = { x: ph.x + (p1.x - p0.x) / k, y: ph.y + (p1.y - p0.y) / k, w: ph.w };
+      }
+      regen();
+    },
+    up(e) {
+      pts.delete(e.pointerId);
+      start = pts.size ? { pts: new Map([...pts].map(([k, v]) => [k, { ...v }])), photo: { ...state.photo } } : null;
+      if (!pts.size) saveDraft();
+    },
+    draw(dt) {
+      light = lerp(light, lightTo, Math.min(1, dt * 3));
+      drawBoard({ guide: state.hasPhoto ? 0.9 * light : 0 });
+      if (state.hasPhoto && photoImg) {
+        const r = photoRect(geo.k);
+        ctx.save(); ctx.beginPath(); ctx.rect(geo.ox, geo.oy, geo.B, geo.B); ctx.clip();
+        ctx.globalAlpha = 0.18 * light; ctx.drawImage(photoImg, geo.ox + r.x, geo.oy + r.y, r.w, r.h);
+        ctx.restore();
+      }
+      // 어두운 작업실 + 빔프로젝터 빛
+      ctx.fillStyle = `rgba(20, 16, 12, ${0.5 * light})`; ctx.fillRect(0, 0, W, H);
+      if (light > 0.01) {
+        const cx = W / 2, g = ctx.createRadialGradient(cx, geo.oy + geo.B / 2, 10, cx, geo.oy + geo.B / 2, geo.B * 0.9);
+        g.addColorStop(0, `rgba(255, 250, 230, ${0.18 * light})`); g.addColorStop(1, 'rgba(255, 250, 230, 0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        // 빛이 나오는 프로젝터
+        ctx.fillStyle = '#3a342e'; ctx.beginPath(); ctx.roundRect(cx - 22, H - 18, 44, 16, 4); ctx.fill();
+        ctx.fillStyle = `rgba(255, 245, 210, ${light})`; ctx.beginPath(); ctx.arc(cx, H - 10, 4, 0, TAU); ctx.fill();
+        // 밑그림 다시 밝게(어두운 막 위로)
+        ctx.globalAlpha = 0.55 * light;
+        drawGuideOnly();
+        ctx.globalAlpha = 1;
+      }
+    }
+  };
+})();
+function drawGuideOnly() {
+  if (!state.guide) return;
+  const { k, ox, oy } = geo, N = boardN();
+  for (let n = 0; n < state.guide.length; n++) {
+    const ch = state.guide[n];
+    if (ch === '.') continue;
+    ctx.fillStyle = YARN[ch.charCodeAt(0) - 97].hex;
+    ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k + 0.5, k + 0.5);
+  }
+}
+
+/* ===== 5. 터프팅 건 ===== */
+const gunStep = (() => {
+  let cur = 0, live = null, last = null, lastT = 0, buzzAt = 0, swap = 0, blink = 0, blinkCells = null, warned = false, gunPos = null;
+  function startSlots() {
+    if (state.slots.length) return;
+    const fromGuide = guideColorList().slice(0, CONFIG.maxColors);
+    state.slots = fromGuide.length ? fromGuide : [1, 6, 3];
+    while (state.slots.length < Math.min(CONFIG.baseColors, YARN.length)) {
+      const next = YARN.findIndex((_, i) => !state.slots.includes(i));
+      state.slots.push(next);
+    }
+  }
+  function threadBar() {
+    const wrap = el('div', { class: 'threads', role: 'group', 'aria-label': '실 색' });
+    state.slots.forEach((yi, s) => {
+      wrap.append(el('button', {
+        type: 'button', class: 'spool', 'aria-pressed': String(s === cur), 'aria-label': `${s + 1}번 실 ${YARN[yi].name}`,
+        style: `--yarn:${YARN[yi].hex}`,
+        on: () => { if (s === cur) palette(s); else pickSlot(s); }
+      }, el('span', { class: 'ball' }), el('small', {}, YARN[yi].name)));
+    });
+    if (state.slots.length < CONFIG.maxColors) {
+      wrap.append(el('button', { type: 'button', class: 'spool add', on: () => palette(state.slots.length) },
+        el('span', { class: 'ball' }, '+'),
+        el('small', {}, state.slots.length >= CONFIG.baseColors ? `+${won(CONFIG.price.extraColor)}` : '색 추가')));
+    }
+    return wrap;
+  }
+  function priceLine() {
+    const extra = Math.max(0, state.slots.length - CONFIG.baseColors);
+    return el('p', { class: 'small' }, `실 ${state.slots.length}색` + (extra ? ` · 색 추가 +${won(extra * CONFIG.price.extraColor)}` : ` · 기본 ${CONFIG.baseColors}색까지 추가 금액 없음`));
+  }
+  function show(msg) {
+    setMsg(msg || '실을 고르고 꾹 누른 채 움직이면 털이 채워져요. 같은 실을 한 번 더 누르면 색을 바꿔요');
+    setExtra(threadBar(), priceLine());
+    setActions([
+      { label: '되돌리기', kind: 'light', disabled: !state.strokes.length, on: undo },
+      { label: '다 쐈어요', on: finish }
+    ]);
+  }
+  function pickSlot(s) {
+    cur = s; swap = 1;
+    tone(300, 900, 0.18, 0.15, 'triangle'); tone(900, 500, 0.1, 0.08, 'sine', 0.18); buzz(12);
+    show(`${YARN[state.slots[s]].name} 실로 갈아 끼웠어요`);
+  }
+  // 12색 팔레트: slot 자리에 넣거나 바꿈
+  function palette(slot) {
+    const adding = slot >= state.slots.length;
+    const used = state.strokes.some(st => st.s === slot);
+    const grid = el('div', { class: 'palette' });
+    YARN.forEach((y, i) => {
+      const taken = state.slots.includes(i) && state.slots[slot] !== i;
+      grid.append(el('button', {
+        type: 'button', class: 'swatch', disabled: taken, style: `--yarn:${y.hex}`, 'aria-label': `실 ${y.no} ${y.name}${taken ? ' (이미 고름)' : ''}`,
+        on: () => {
+          if (adding) state.slots.push(i); else state.slots[slot] = i;
+          closeSheet(); yarnDirty = true; saveDraft(); pickSlot(slot);
+        }
+      }, el('span', { class: 'ball' }), el('small', {}, `${y.no} ${y.name}`)));
+    });
+    const note = adding
+      ? (slot >= CONFIG.baseColors ? `${slot + 1}번째 색은 +${won(CONFIG.price.extraColor)}이 붙어요` : '실 색을 골라요')
+      : (used ? '이 실로 쏜 곳도 새 색으로 같이 바뀌어요' : '바꿀 색을 골라요');
+    const kids = [el('p', { class: 'small' }, note), grid];
+    if (!adding && !used && state.slots.length > 1) {
+      kids.push(el('button', {
+        type: 'button', class: 'btn light', on: () => {
+          state.slots.splice(slot, 1);
+          for (const st of state.strokes) if (st.s > slot) st.s--;
+          cur = Math.min(cur, state.slots.length - 1); closeSheet(); yarnDirty = true; saveDraft(); show('실 칸을 뺐어요');
+        }
+      }, '이 실 칸 빼기'));
+    }
+    openSheet(adding ? `${slot + 1}번째 실 고르기` : `${slot + 1}번 실 바꾸기`, ...kids);
+  }
+  function undo() {
+    state.strokes.pop(); yarnDirty = true; saveDraft();
+    tone(500, 300, 0.1, 0.12); show('마지막 줄을 뺐어요');
+  }
+  function emptyNeeded() {
+    const N = boardN(), g = computeGrid(), out = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      if (g[j * N + i] >= 0) continue;
+      if (isMirror() ? inRim(i, j) : true) out.push(j * N + i);
+    }
+    return out;
+  }
+  function finish() {
+    const empty = emptyNeeded();
+    if (empty.length && isMirror()) {
+      blinkCells = empty; blink = 2.2; buzz([20, 60, 20]); tone(300, 240, 0.2, 0.15, 'triangle');
+      show(`거울 둘레 ${product().rim}cm는 다 채워야 해요. 빈 곳 ${empty.length}칸이 깜빡여요`);
+      return;
+    }
+    if (empty.length && !warned) {
+      blinkCells = empty; blink = 2.2; warned = true;
+      show(`빈 곳 ${empty.length}칸은 원단이 그대로 보여요. 그래도 괜찮으면 한 번 더 눌러요`);
+      return;
+    }
+    if (!state.strokes.length) { show('아직 쏜 털이 없어요. 꾹 누른 채 움직여 보세요'); return; }
+    // 한 번도 안 쓴 실 칸은 빼서 값이 붙지 않게 함
+    const used = state.slots.map((_, i) => state.strokes.some(st => st.s === i));
+    if (used.includes(false)) {
+      const map = []; let n = 0;
+      used.forEach((u, i) => { map[i] = u ? n++ : -1; });
+      state.slots = state.slots.filter((_, i) => used[i]);
+      for (const st of state.strokes) st.s = map[st.s];
+      cur = 0; yarnDirty = true;
+    }
+    chime([523, 659, 784]); go(6);
+  }
+  function addPoint(p) {
+    const q = softClamp(p.x, p.y);
+    const x = Math.round(q.x * 10) / 10, y = Math.round(q.y * 10) / 10;
+    const pp = live.p, n = pp.length;
+    if (n && Math.hypot(pp[n - 2] - x, pp[n - 1] - y) < 0.15) return false;
+    pp.push(x, y);
+    const c = yarnLayer().getContext('2d'), k = geo.k * dpr;
+    c.save(); clipArea(c, k);
+    stampSegment(c, k, live, Math.max(0, pp.length / 2 - 2));
+    c.restore();
+    return true;
+  }
+  return {
+    enter() { startSlots(); cur = clamp(cur, 0, state.slots.length - 1); warned = false; show(); },
+    leave() { gunSound.stop(); saveDraft(); },
+    down(e, p) {
+      if (live) return;
+      live = { s: cur, p: [] }; state.strokes.push(live);
+      gunPos = p; last = p; lastT = performance.now();
+      gunSound.start(); buzz(20);
+      addPoint(toCm(p));
+    },
+    move(e, p) {
+      if (!live) return;
+      gunPos = p;
+      const now = performance.now(), v = clamp(Math.hypot(p.x - last.x, p.y - last.y) / Math.max(1, now - lastT) / 1.2, 0, 1);
+      last = p; lastT = now;
+      gunSound.speed(v);
+      if (addPoint(toCm(p)) && now > buzzAt) { buzz(12); buzzAt = now + 90; }
+    },
+    up() {
+      if (!live) return;
+      if (live.p.length < 2) state.strokes.pop();
+      live = null; gunPos = null; gunSound.stop(); saveDraft(); show();
+    },
+    draw(dt) {
+      drawBoard({ guide: 0.32 });
+      ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B);
+      const { k, ox, oy } = geo, N = boardN();
+      if (blink > 0 && blinkCells) {
+        blink -= dt;
+        if (Math.sin(blink * 14) > 0) {
+          ctx.fillStyle = 'rgba(200, 60, 50, .45)';
+          for (const n of blinkCells) ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k, k);
+        }
+      }
+      if (gunPos) {           // 손가락 위 터프팅 건
+        const x = gunPos.x, y = gunPos.y - 26, hex = YARN[state.slots[cur]].hex;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(-0.25 + Math.sin(time * 60) * 0.03);
+        ctx.fillStyle = '#4b4640'; ctx.beginPath(); ctx.roundRect(-9, -46, 18, 40, 5); ctx.fill();
+        ctx.fillStyle = '#6b655e'; ctx.fillRect(-3, -8, 6, 14);
+        ctx.strokeStyle = hex; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -46); ctx.quadraticCurveTo(18, -70, 6, -90); ctx.stroke();
+        ctx.restore();
+      }
+      if (swap > 0) {         // 실 갈아 끼우기
+        swap = Math.max(0, swap - dt * 1.6);
+        const hex = YARN[state.slots[cur]].hex, r = 26 + (1 - swap) * 6;
+        ctx.globalAlpha = Math.min(1, swap * 2);
+        ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(W - 44, 44, r + 8, 0, TAU); ctx.fill();
+        ctx.fillStyle = hex; ctx.beginPath(); ctx.arc(W - 44, 44, r, 0, TAU); ctx.fill();
+        ctx.strokeStyle = shade(hex, -0.3); ctx.lineWidth = 2;
+        for (let t = 0; t < 4; t++) { ctx.beginPath(); ctx.arc(W - 44, 44, r * (0.3 + t * 0.2), swap * 8 + t, swap * 8 + t + 2.4); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+      }
+    }
+  };
+})();
+
+/* ===== 9. 마감 (자리만) ===== */
+const finishStep = {
+  enter() {
+    if (isMirror()) {
+      const { grid, count } = finalShape();
+      setMsg(`터프팅한 모양 그대로 오려요. 바깥 지름 약 ${outerSize(grid)}cm` + (count ? ` · 가늘거나 뾰족한 ${count}칸은 잘려요` : ''));
+    } else setMsg(`${product().size}cm 소나무색 액자에 끼우고 뒤판을 닫아요`);
+    setExtra(el('p', { class: 'soon' }, '오려 내기와 끼우기 손동작은 준비 중이라 빨리 넘길 수 있어요'));
+    setActions([{ label: '빨리 넘기기', on: () => { clickSound(); chime([659, 784, 1047]); go(10); } }]);
+    this.art = renderProduct(Math.ceil(geo.B * dpr));
+  },
+  draw() {
+    ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);
+    if (this.art) ctx.drawImage(this.art, geo.ox, geo.oy, geo.B, geo.B);
+  }
+};
+
+/* ===== 10. 완성·주문 ===== */
+const doneStep = {
+  enter() { this.render(); this.panel(); },
+  render() {
+    const art = renderProduct(Math.ceil(Math.min(W, H) * dpr));
+    this.scene = document.createElement('canvas');
+    this.scene.width = canvas.width; this.scene.height = canvas.height;
+    drawRoom(this.scene.getContext('2d'), canvas.width, canvas.height, state.room, art);
+  },
+  panel(note) {
+    const tabs = el('div', { class: 'chips', role: 'group', 'aria-label': '걸어 볼 곳' },
+      ...ROOMS.map((name, i) => el('button', {
+        type: 'button', class: 'chip', 'aria-pressed': String(state.room === i),
+        on: () => { state.room = i; saveDraft(); tone(600, 700, 0.06, 0.12); this.render(); this.panel(); }
+      }, name)));
+    const list = el('dl', { class: 'bill' });
+    for (const p of priceParts()) list.append(el('dt', {}, p.label), el('dd', {}, won(p.value)));
+    list.append(el('dt', { class: 'total' }, '합계'), el('dd', { class: 'total' }, won(priceTotal())));
+    setMsg(note || '새집 벽에 걸어 보았어요');
+    setExtra(tabs, list,
+      el('p', { class: 'small' }, '손으로 만들어서 화면과 조금 다를 수 있어요.'),
+      el('p', { class: 'small' }, '주문 제작 상품이라 제작이 시작되면 취소나 환불이 어려워요.'),
+      el('div', { class: 'row' },
+        el('button', { type: 'button', class: 'btn light', on: () => saveCanvas(this.scene, 'tufting-wall.png', t => this.panel(t)) }, '이미지로 저장'),
+        el('button', { type: 'button', class: 'btn light', on: () => saveCanvas(workOrder(), 'tufting-work-order.png', t => this.panel(t)) }, '작업 지시서 받기')),
+      el('button', { type: 'button', class: 'btn light wide', on: restart }, '처음부터 다시 만들기'));
+    setActions([{ label: '주문하기 (준비 중)', disabled: true }]);
+  },
+  draw() { if (this.scene) ctx.drawImage(this.scene, 0, 0, W, H); }
+};
+
+const steps = [
+  chooseStep,
+  placeholder('원단을 프레임에 팽팽하게 걸어요'),
+  photoStep,
+  placeholder('비친 모양을 따라 펜으로 선을 그어요. 지금은 사진의 색 덩어리가 밑그림이 돼요'),
+  gunStep,
+  placeholder('펀치니들은 털 위에 작고 봉긋한 고리를 더해 입체적인 포인트를 주는 단계예요. 눈, 하트, 작은 글씨처럼 도드라지게 하고 싶은 곳에 써 보세요.', { button: '건너뛰기', onSkip: () => { state.punch = false; } }),
+  placeholder('원단을 뒤집어 뒷면에 붓으로 본드를 발라요'),
+  placeholder('원단을 떼어 앞면으로 뒤집고 털 길이를 정해요. 지금은 모두 길게 남겨요'),
+  finishStep,
+  doneStep
+];
+
+function go(n) {
+  const cur = steps[state.step - 1];
+  if (cur && cur.leave) cur.leave();
+  closeSheet();
+  state.step = clamp(n, 1, steps.length);
+  if (state.step > 1 && !state.product) state.step = 1;
+  $('stepName').textContent = STEP_NAMES[state.step - 1];
+  $('stepNo').textContent = `${state.step}/10`;
+  layout();
+  steps[state.step - 1].enter();
+  saveDraft();
+  $('work').scrollTop = 0;
+}
+function restart() {
+  clearDraft(); state = freshState(); photoImg = null; yarnDirty = true;
+  steps.forEach(s => { s.art = null; s.scene = null; });
+  go(1);
+}

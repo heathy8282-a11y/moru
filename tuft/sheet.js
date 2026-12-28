@@ -1,0 +1,225 @@
+'use strict';
+/* ===== 완성품 그림, 벽에 걸어 보기, 작업 지시서 ===== */
+
+// 최종 칸: 거울은 가늘거나 뾰족한 부분을 자른 뒤 모양
+function finalShape() {
+  const g = computeGrid();
+  return isMirror() ? trimThin(g) : { grid: g, cut: new Uint8Array(g.length), count: 0 };
+}
+
+// 완성품 앞모습. 돌려주는 캔버스 한 변 = px
+function renderProduct(px) {
+  const N = boardN(), cv = document.createElement('canvas');
+  cv.width = cv.height = px;
+  const c = cv.getContext('2d');
+  if (isMirror()) {
+    const k = px / N, { grid } = finalShape();
+    const yarn = document.createElement('canvas'); yarn.width = yarn.height = px;
+    const yc = yarn.getContext('2d');
+    yc.fillStyle = '#e9e0cc';                   // 털 사이로 보이는 받침
+    for (let n = 0; n < grid.length; n++) if (grid[n] >= 0) yc.fillRect((n % N) * k, Math.floor(n / N) * k, k, k);
+    renderYarnInto(yc, k);
+    const mask = document.createElement('canvas'); mask.width = mask.height = px;   // 오려 낸 모양
+    const mc = mask.getContext('2d'); mc.fillStyle = '#000';
+    for (let n = 0; n < grid.length; n++) if (grid[n] >= 0) {
+      mc.beginPath(); mc.arc((n % N + 0.5) * k, (Math.floor(n / N) + 0.5) * k, 0.78 * k, 0, TAU); mc.fill();
+    }
+    yc.globalCompositeOperation = 'destination-in'; yc.drawImage(mask, 0, 0);
+    c.drawImage(yarn, 0, 0);
+    drawGlass(c, px / 2, px / 2, product().glass / 2 * k);
+  } else {
+    const wood = 2.2, k = px / (N + wood * 2), o = wood * k, inner = N * k;
+    const g = c.createLinearGradient(0, 0, px, px);
+    g.addColorStop(0, shade(product().wood, 0.12)); g.addColorStop(1, shade(product().wood, -0.12));
+    c.fillStyle = g; c.fillRect(0, 0, px, px);
+    c.strokeStyle = 'rgba(120, 80, 40, .18)'; c.lineWidth = Math.max(1, k * 0.08);
+    for (let t = 0; t < 7; t++) {                 // 나뭇결
+      c.beginPath(); c.moveTo(0, (t + 0.5) * px / 7 + Math.sin(t) * k); c.bezierCurveTo(px / 3, (t + 0.3) * px / 7, px * 2 / 3, (t + 0.8) * px / 7, px, (t + 0.5) * px / 7); c.stroke();
+    }
+    c.fillStyle = '#f2ece0'; c.fillRect(o, o, inner, inner);
+    c.save(); c.translate(o, o);
+    c.beginPath(); c.rect(0, 0, inner, inner); c.clip();
+    renderYarnInto(c, k);
+    c.restore();
+    c.strokeStyle = 'rgba(70, 45, 20, .35)'; c.lineWidth = Math.max(1, k * 0.25);
+    c.strokeRect(o, o, inner, inner);
+  }
+  return cv;
+}
+function renderYarnInto(c, k) {
+  const tmp = document.createElement('canvas'); tmp.width = tmp.height = Math.ceil(boardN() * k);
+  renderYarn(tmp, k);
+  c.drawImage(tmp, 0, 0);
+}
+function drawGlass(c, x, y, r) {
+  c.save();
+  c.fillStyle = 'rgba(60, 45, 30, .25)';
+  c.beginPath(); c.arc(x, y + r * 0.03, r * 1.02, 0, TAU); c.fill();
+  const g = c.createLinearGradient(x - r, y - r, x + r, y + r);
+  g.addColorStop(0, '#f4f7f8'); g.addColorStop(0.45, '#c9d3d8'); g.addColorStop(1, '#9fadb5');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  c.strokeStyle = 'rgba(255, 255, 255, .7)'; c.lineWidth = r * 0.08; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x - r * 0.45, y + r * 0.1); c.lineTo(x + r * 0.05, y - r * 0.45); c.stroke();
+  c.lineWidth = r * 0.04;
+  c.beginPath(); c.moveTo(x - r * 0.2, y + r * 0.35); c.lineTo(x + r * 0.3, y - r * 0.15); c.stroke();
+  c.restore();
+}
+
+/* ===== 새집 벽에 걸어 보기 ===== */
+const ROOMS = ['거실', '현관', '침실'];
+function drawRoom(c, w, h, room, art) {
+  const floorY = h * 0.8, cm = Math.min(w / 140, floorY / 175);   // 벽 폭 140cm 쯤을 실제 비율로
+  const walls = ['#efe6d8', '#e7e0d5', '#ecdfd6'];
+  c.fillStyle = walls[room]; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(255, 255, 255, .25)';
+  for (let x = 0; x < w; x += 18 * cm) c.fillRect(x, 0, 1, floorY);
+  // 바닥
+  if (room === 1) {
+    c.fillStyle = '#c9c4bb'; c.fillRect(0, floorY, w, h - floorY);
+    c.strokeStyle = 'rgba(90, 80, 70, .25)'; c.lineWidth = 1;
+    for (let x = 0; x < w; x += 30 * cm) { c.beginPath(); c.moveTo(x, floorY); c.lineTo(x - 20 * cm, h); c.stroke(); }
+  } else {
+    c.fillStyle = room ? '#b98e64' : '#c79c6c'; c.fillRect(0, floorY, w, h - floorY);
+    c.strokeStyle = 'rgba(90, 60, 30, .2)'; c.lineWidth = 1;
+    for (let y = floorY + 8 * cm; y < h; y += 9 * cm) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+  }
+  c.fillStyle = 'rgba(0, 0, 0, .08)'; c.fillRect(0, floorY - 3, w, 6);
+  const round = (x, y, ww, hh, r, fill) => { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, ww, hh, r); c.fill(); };
+  let artY;
+  if (room === 0) {          // 소파와 화분
+    round(w / 2 - 80 * cm, floorY - 70 * cm, 160 * cm, 48 * cm, 14 * cm, '#a8b59c');
+    round(w / 2 - 88 * cm, floorY - 44 * cm, 176 * cm, 40 * cm, 12 * cm, '#97a68b');
+    round(w / 2 - 62 * cm, floorY - 58 * cm, 34 * cm, 26 * cm, 8 * cm, '#e9cf9a');
+    c.fillStyle = '#6d4a32'; c.fillRect(w / 2 - 78 * cm, floorY - 6 * cm, 4 * cm, 6 * cm); c.fillRect(w / 2 + 74 * cm, floorY - 6 * cm, 4 * cm, 6 * cm);
+    round(w - 26 * cm, floorY - 32 * cm, 20 * cm, 32 * cm, 4 * cm, '#c8805a');
+    c.fillStyle = '#6f9c6a';
+    for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse(w - 16 * cm + (i - 2.5) * 5 * cm, floorY - 48 * cm - (i % 2) * 12 * cm, 6 * cm, 16 * cm, (i - 2.5) * 0.3, 0, TAU); c.fill(); }
+    artY = floorY - 70 * cm - 60 * cm;
+  } else if (room === 1) {   // 신발장과 문
+    round(-10 * cm, floorY - 210 * cm, 50 * cm, 210 * cm, 2 * cm, '#d9cbb6');
+    c.fillStyle = '#b79c78'; c.beginPath(); c.arc(30 * cm, floorY - 100 * cm, 2.4 * cm, 0, TAU); c.fill();
+    round(w / 2 - 50 * cm, floorY - 85 * cm, 100 * cm, 85 * cm, 3 * cm, '#c39a6b');
+    c.strokeStyle = 'rgba(80, 50, 25, .35)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(w / 2, floorY - 80 * cm); c.lineTo(w / 2, floorY - 5 * cm); c.stroke();
+    round(w / 2 - 30 * cm, floorY - 98 * cm, 14 * cm, 13 * cm, 3 * cm, '#7f8f9c');
+    artY = floorY - 85 * cm - 65 * cm;
+  } else {                   // 침대
+    round(w / 2 - 75 * cm, floorY - 105 * cm, 150 * cm, 70 * cm, 18 * cm, '#b48b67');
+    round(w / 2 - 82 * cm, floorY - 48 * cm, 164 * cm, 44 * cm, 10 * cm, '#f5efe4');
+    round(w / 2 - 82 * cm, floorY - 30 * cm, 164 * cm, 26 * cm, 8 * cm, '#e2c7bb');
+    round(w / 2 - 60 * cm, floorY - 66 * cm, 50 * cm, 24 * cm, 10 * cm, '#fbf7ef');
+    round(w / 2 + 10 * cm, floorY - 66 * cm, 50 * cm, 24 * cm, 10 * cm, '#fbf7ef');
+    round(w - 30 * cm, floorY - 50 * cm, 26 * cm, 50 * cm, 3 * cm, '#c39a6b');
+    c.fillStyle = '#f3d79a'; c.beginPath(); c.moveTo(w - 26 * cm, floorY - 62 * cm); c.lineTo(w - 8 * cm, floorY - 62 * cm); c.lineTo(w - 12 * cm, floorY - 78 * cm); c.lineTo(w - 22 * cm, floorY - 78 * cm); c.fill();
+    artY = floorY - 105 * cm - 55 * cm;
+  }
+  // 작품: 실제 크기대로 (거울은 바깥 지름, 액자는 34cm)
+  const real = isMirror() ? Math.max(26, outerSize(finalShape().grid)) : 34.4;
+  const drawn = (isMirror() ? boardN() : 34.4) * cm;   // 거울 그림은 작업판 40cm 전체
+  const cx = w / 2, cy = Math.max(real * cm * 0.6 + 20, artY);
+  c.strokeStyle = 'rgba(90, 70, 50, .55)'; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(cx - real * cm * 0.22, cy - real * cm * 0.38); c.lineTo(cx, cy - real * cm * 0.62); c.lineTo(cx + real * cm * 0.22, cy - real * cm * 0.38); c.stroke();
+  c.fillStyle = '#8a7a66'; c.beginPath(); c.arc(cx, cy - real * cm * 0.62, 2.5, 0, TAU); c.fill();
+  c.save();
+  c.shadowColor = 'rgba(60, 40, 20, .3)'; c.shadowBlur = 14; c.shadowOffsetY = 6;
+  c.drawImage(art, cx - drawn / 2, cy - drawn / 2, drawn, drawn);
+  c.restore();
+}
+
+/* ===== 작업 지시서: 이미지 한 장 ===== */
+function workOrder() {
+  const W = 1080, N = boardN(), cs = Math.floor(860 / N), gw = cs * N;
+  const { grid, cut, count } = finalShape();
+  const H = 260 + gw + 80 + state.slots.length * 54 + 330 + 260;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  const font = (s, b = 400) => `${b} ${s}px "Noto Sans KR", system-ui, sans-serif`;
+  c.fillStyle = '#fffdf8'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#2e2924'; c.font = font(44, 700); c.fillText('작업 지시서', 60, 86);
+  c.font = font(24); c.fillStyle = '#6b6055';
+  const d = new Date();
+  c.fillText(`이불속공방 · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, 60, 126);
+  c.fillStyle = '#2e2924'; c.font = font(28, 700);
+  const size = isMirror() ? `거울 지름 ${product().glass}cm · 바깥 약 ${outerSize(grid)}cm (터프팅한 모양 그대로)` : `${product().size}cm 정사각 · 소나무색 원목 액자`;
+  c.fillText(`${product().name}`, 60, 180);
+  c.font = font(24); c.fillText(size, 60, 216);
+
+  // 색 영역 그림 (1칸 = 1cm, 굵은 선 = 5cm)
+  const gx = (W - gw) / 2, gy = 250;
+  c.fillStyle = '#f3eee4'; c.fillRect(gx, gy, gw, gw);
+  for (let n = 0; n < grid.length; n++) {
+    const i = n % N, j = Math.floor(n / N);
+    if (grid[n] >= 0) { c.fillStyle = YARN[state.slots[grid[n]]].hex; c.fillRect(gx + i * cs, gy + j * cs, cs, cs); }
+    else if (cut[n]) { c.fillStyle = 'rgba(200, 60, 50, .18)'; c.fillRect(gx + i * cs, gy + j * cs, cs, cs); }
+    else if (!inArea(i, j)) { c.fillStyle = '#e4ddd0'; c.fillRect(gx + i * cs, gy + j * cs, cs, cs); }
+  }
+  c.lineWidth = 1;
+  for (let t = 0; t <= N; t++) {
+    c.strokeStyle = t % 5 ? 'rgba(0, 0, 0, .08)' : 'rgba(0, 0, 0, .3)';
+    c.beginPath(); c.moveTo(gx + t * cs, gy); c.lineTo(gx + t * cs, gy + gw); c.moveTo(gx, gy + t * cs); c.lineTo(gx + gw, gy + t * cs); c.stroke();
+  }
+  // 칸에 실 칸 번호(1~5)
+  c.font = font(Math.max(9, cs * 0.5), 700); c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let n = 0; n < grid.length; n++) if (grid[n] >= 0) {
+    const hex = YARN[state.slots[grid[n]]].hex, dark = parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11 < 120;
+    c.fillStyle = dark ? 'rgba(255,255,255,.7)' : 'rgba(0,0,0,.45)';
+    c.fillText(String(grid[n] + 1), gx + (n % N + 0.5) * cs, gy + (Math.floor(n / N) + 0.5) * cs);
+  }
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  if (isMirror()) {
+    c.strokeStyle = '#2e2924'; c.lineWidth = 3; c.setLineDash([10, 8]);
+    c.beginPath(); c.arc(gx + gw / 2, gy + gw / 2, product().glass / 2 * cs, 0, TAU); c.stroke();
+    c.setLineDash([]);
+    // 오려 낼 바깥선: 칠한 칸과 빈 칸 사이
+    c.strokeStyle = '#c8402f'; c.lineWidth = 4; c.beginPath();
+    const on = (i, j) => i >= 0 && j >= 0 && i < N && j < N && grid[j * N + i] >= 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      if (!on(i, j)) continue;
+      const x = gx + i * cs, y = gy + j * cs, out = (a, b) => !on(a, b) && cellR(a, b) >= product().glass / 2;
+      if (out(i - 1, j)) { c.moveTo(x, y); c.lineTo(x, y + cs); }
+      if (out(i + 1, j)) { c.moveTo(x + cs, y); c.lineTo(x + cs, y + cs); }
+      if (out(i, j - 1)) { c.moveTo(x, y); c.lineTo(x + cs, y); }
+      if (out(i, j + 1)) { c.moveTo(x, y + cs); c.lineTo(x + cs, y + cs); }
+    }
+    c.stroke();
+  }
+  let y = gy + gw + 44;
+  c.font = font(22); c.fillStyle = '#6b6055';
+  c.fillText(isMirror() ? '1칸 = 1cm · 굵은 선 5cm · 점선: 거울 자리 · 빨간 선: 오려 낼 바깥선' : '1칸 = 1cm · 굵은 선 5cm · 빈 칸은 원단 그대로', 60, y);
+  if (count) { y += 32; c.fillText(`옅은 빨강 칸 ${count}개: 가늘거나 뾰족해서 잘라 낸 곳`, 60, y); }
+
+  // 실 색 범례
+  y += 40; c.font = font(28, 700); c.fillStyle = '#2e2924'; c.fillText('실 색', 60, y);
+  const used = new Array(state.slots.length).fill(0);
+  for (const v of grid) if (v >= 0) used[v]++;
+  state.slots.forEach((yi, s) => {
+    y += 54;
+    c.fillStyle = YARN[yi].hex; c.fillRect(60, y - 32, 40, 40);
+    c.strokeStyle = 'rgba(0,0,0,.25)'; c.strokeRect(60, y - 32, 40, 40);
+    c.fillStyle = '#2e2924'; c.font = font(26);
+    c.fillText(`${s + 1}번 칸  ·  실 ${YARN[yi].no} ${YARN[yi].name}  ·  약 ${used[s]}cm²`, 120, y);
+  });
+
+  // 나머지 작업
+  y += 64; c.font = font(28, 700); c.fillText('작업 메모', 60, y);
+  c.font = font(24);
+  const notes = [
+    `펀치니들: ${state.punch ? '있음' : '없음'}`,
+    '길이 조절: 모두 길게 남기기 (가위로 끝만 다듬기)',
+    isMirror() ? '마감: 오린 뒤 받침판에 붙이고 가운데 거울 끼우기, 벽걸이 고리' : '마감: 액자에 끼우고 뒤판 닫기, 벽걸이 고리',
+    '손님이 쏜 삐뚤거림을 살려서 만들기'
+  ];
+  for (const t of notes) { y += 38; c.fillText('· ' + t, 60, y); }
+
+  // 손님 사진과 완성 모습
+  y += 30;
+  const box = 220, art = renderProduct(box);
+  c.drawImage(art, W - 60 - box, y);
+  c.font = font(20); c.fillStyle = '#6b6055'; c.fillText('완성 모습', W - 60 - box, y + box + 26);
+  if (photoImg && state.hasPhoto) {
+    const a = photoImg.naturalWidth / photoImg.naturalHeight, pw = a >= 1 ? box : box * a, ph = a >= 1 ? box / a : box;
+    c.drawImage(photoImg, W - 60 - box * 2 - 30 + (box - pw) / 2, y + (box - ph) / 2, pw, ph);
+    c.fillText('손님이 올린 사진', W - 60 - box * 2 - 30, y + box + 26);
+  }
+  return cv;
+}
