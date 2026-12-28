@@ -71,7 +71,7 @@ const chooseStep = {
   pick(kind) {
     if (state.product !== kind) {
       const had = state.strokes.length || state.guide;
-      state.product = kind; state.strokes = []; state.guide = null; state.shave = null;
+      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null;
       if (photoImg) fitPhoto(photoImg);
       if (had) setMsg('작업판 크기가 달라져서 쏜 털은 비웠어요');
     }
@@ -297,7 +297,7 @@ const gunStep = (() => {
     openSheet(adding ? `${slot + 1}번째 실 고르기` : `${slot + 1}번 실 바꾸기`, ...kids);
   }
   function undo() {
-    state.strokes.pop(); state.shave = null; yarnDirty = true; saveDraft();
+    state.strokes.pop(); state.shave = null; state.cut = null; yarnDirty = true; saveDraft();
     tone(500, 300, 0.1, 0.12); show('마지막 줄을 뺐어요');
   }
   function emptyNeeded() {
@@ -349,7 +349,7 @@ const gunStep = (() => {
     leave() { gunSound.stop(); saveDraft(); },
     down(e, p) {
       if (live) return;
-      live = { s: cur, p: [] }; state.strokes.push(live); state.shave = null;   // 털이 바뀌면 길이 조절은 다시
+      live = { s: cur, p: [] }; state.strokes.push(live); state.shave = null; state.cut = null;   // 털이 바뀌면 길이 조절은 다시
       gunPos = p; last = p; lastT = performance.now();
       gunSound.start(); buzz(20);
       addPoint(toCm(p));
@@ -403,11 +403,8 @@ const gunStep = (() => {
 /* ===== 9. 마감 (자리만) ===== */
 const finishStep = {
   enter() {
-    if (isMirror()) {
-      const { grid, count } = finalShape();
-      setMsg(`터프팅한 모양 그대로 오려요. 바깥 지름 약 ${outerSize(grid)}cm` + (count ? ` · 가늘거나 뾰족한 ${count}칸은 잘려요` : ''));
-    } else setMsg(`${product().size}cm 소나무색 액자에 끼우고 뒤판을 닫아요`);
-    setExtra(el('p', { class: 'soon' }, '오려 내기와 끼우기 손동작은 준비 중이라 빨리 넘길 수 있어요'));
+    setMsg(`${product().size}cm 소나무색 액자에 끼우고 뒤판을 닫아요`);
+    setExtra(el('p', { class: 'soon' }, '끼우기 손동작은 준비 중이라 빨리 넘길 수 있어요'));
     setActions([{ label: '빨리 넘기기', on: () => { clickSound(); chime([659, 784, 1047]); go(10); } }]);
     this.art = renderProduct(Math.ceil(geo.B * dpr));
   },
@@ -457,7 +454,15 @@ const steps = [
   placeholder('펀치니들은 털 위에 작고 봉긋한 고리를 더해 입체적인 포인트를 주는 단계예요. 눈, 하트, 작은 글씨처럼 도드라지게 하고 싶은 곳에 써 보세요.', { button: '건너뛰기', onSkip: () => { state.punch = false; } }),
   placeholder('원단을 뒤집어 뒷면에 붓으로 본드를 발라요'),
   lengthStep,
-  finishStep,
+  {   // 9. 거울은 오려 내기, 액자는 끼우기
+    enter() { (isMirror() ? cutStep : finishStep).enter(); },
+    leave() { const s = isMirror() ? cutStep : finishStep; if (s.leave) s.leave(); },
+    resize() { if (isMirror()) cutStep.resize(); else finishStep.art = renderProduct(Math.ceil(geo.B * dpr)); },
+    down(e, p) { if (isMirror()) cutStep.down(e, p); },
+    move(e, p) { if (isMirror()) cutStep.move(e, p); },
+    up(e, p) { if (isMirror()) cutStep.up(e, p); },
+    draw(dt) { (isMirror() ? cutStep : finishStep).draw(dt); }
+  },
   doneStep
 ];
 

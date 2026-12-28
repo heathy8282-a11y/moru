@@ -58,7 +58,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   max-height: 48vh; overflow: auto; padding: 10px 16px calc(env(safe-area-inset-bottom) + 12px);
   background: var(--paper); border-radius: 20px 20px 0 0; box-shadow: 0 -2px 12px rgba(46, 41, 36, .08);
 }
-.msg { margin: 0 0 8px; font-size: 15px; line-height: 1.5; text-align: center; }
+.msg { margin: 0 0 8px; min-height: 3em; font-size: 15px; line-height: 1.5; text-align: center; }   /* 글이 바뀌어도 작업판이 덜 흔들리게 */
 .small, .soon { margin: 4px 0; color: var(--text-3); font-size: 13px; line-height: 1.5; text-align: center; }
 .soon { padding: 6px 10px; border-radius: 10px; background: var(--card); }
 .actions { display: flex; gap: 8px; margin-top: 10px; }

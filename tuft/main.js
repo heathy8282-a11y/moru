@@ -46,7 +46,7 @@ new ResizeObserver(() => {
   layout();
   const s = steps[state.step - 1];
   if (s === doneStep && s.scene) s.render();
-  if (s === finishStep) s.art = renderProduct(Math.ceil(geo.B * dpr));
+  if (s.resize) s.resize();
 }).observe($('work'));
 
 let prev = performance.now();

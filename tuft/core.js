@@ -19,7 +19,8 @@ function freshState() {
     guideColors: 3,     // 사진에서 뽑을 색 수
     photo: { x: 0, y: 0, w: 0 },   // 사진 가운데 위치와 폭(cm)
     hasPhoto: false, punch: false, room: 0,
-    shave: null         // 길이 조절: 칸마다 '1'이면 짧게 밀기, '0'이면 길게 남기기
+    shave: null,        // 길이 조절: 칸마다 '1'이면 짧게 밀기, '0'이면 길게 남기기
+    cut: null           // 거울 바깥선: 1도마다 가운데에서 잰 반지름(cm) 360개, 없으면 터프팅한 모양 그대로
   };
 }
 let state = freshState();
@@ -75,33 +76,6 @@ function computeGrid() {
   for (const st of state.strokes) markStroke(grid, st);
   return grid;
 }
-// 거울: 가늘거나 뾰족한 바깥 칸(이웃한 칠한 칸이 1개 이하)은 마감할 때 잘림
-function trimThin(grid) {
-  const N = boardN(), g = grid.slice(), cut = new Uint8Array(N * N);
-  if (!isMirror()) return { grid: g, cut, count: 0 };
-  let changed = true, count = 0;
-  while (changed) {
-    changed = false;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const n = j * N + i;
-      if (g[n] < 0 || inRim(i, j)) continue;
-      let near = 0;
-      if (i > 0 && g[n - 1] >= 0) near++;
-      if (i < N - 1 && g[n + 1] >= 0) near++;
-      if (j > 0 && g[n - N] >= 0) near++;
-      if (j < N - 1 && g[n + N] >= 0) near++;
-      if (near <= 1) { g[n] = -1; cut[n] = 1; count++; changed = true; }
-    }
-  }
-  return { grid: g, cut, count };
-}
-function outerSize(grid) {             // 거울 바깥 지름(cm, 대략)
-  const N = boardN();
-  let r = 0;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (grid[j * N + i] >= 0) r = Math.max(r, cellR(i, j) + 0.5);
-  return Math.min(product().maxOuter || N, Math.round(r * 2));
-}
-
 /* ===== 가격 ===== */
 function priceParts() {
   const P = CONFIG.price, extra = Math.max(0, state.slots.length - CONFIG.baseColors);
@@ -138,6 +112,7 @@ function loadDraft() {
     const ph = d.photo || {};
     s.photo = { x: +ph.x || 0, y: +ph.y || 0, w: +ph.w || 0 };
     s.shave = typeof d.shave === 'string' && d.shave.length === N * N && /^[01]+$/.test(d.shave) ? d.shave : null;
+    s.cut = Array.isArray(d.cut) && d.cut.length === 360 && d.cut.every(Number.isFinite) ? d.cut.map(r => clamp(r, 0, 30)) : null;
     s.hasPhoto = !!d.hasPhoto; s.punch = false; s.room = clamp(d.room | 0, 0, 2);
     return s;
   } catch (e) { return null; }
