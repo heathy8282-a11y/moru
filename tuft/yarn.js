@@ -87,6 +87,53 @@ function renderYarn(cv, k, strokes = state.strokes) {
   c.restore();
 }
 
+/* ===== 뒷면: 건을 쏜 쪽. 털 대신 촘촘히 박힌 실땀이 보임 ===== */
+// 좌우 반전은 하지 않음 (화면은 앞면 기준, 실물은 공방이 뒤집어 쏨)
+function stampBackSegment(c, k, st, idx) {
+  const p = st.p, hex = YARN[state.slots[st.s]].hex;
+  const ax = p[idx * 2], ay = p[idx * 2 + 1];
+  const bx = p[idx * 2 + 2] ?? ax, by = p[idx * 2 + 3] ?? ay;
+  const len = Math.hypot(bx - ax, by - ay);
+  const nx = len ? -(by - ay) / len : 0, ny = len ? (bx - ax) / len : 1;
+  const ux = len ? (bx - ax) / len : 1, uy = len ? (by - ay) / len : 0;
+  c.lineCap = 'round';
+  for (const o of ACROSS) {
+    const x1 = (ax + nx * o) * k, y1 = (ay + ny * o) * k, x2 = (bx + nx * o) * k, y2 = (by + ny * o) * k;
+    c.strokeStyle = shade(hex, -0.08); c.lineWidth = 0.46 * k;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 + ux * 0.01, y2 + uy * 0.01); c.stroke();
+    c.strokeStyle = shade(hex, 0.22); c.lineWidth = 0.08 * k;            // 실 윗면 반짝
+    c.beginPath(); c.moveTo(x1 - nx * 0.08 * k, y1 - ny * 0.08 * k); c.lineTo(x2 - nx * 0.08 * k, y2 - ny * 0.08 * k); c.stroke();
+    c.strokeStyle = 'rgba(40, 28, 16, .28)'; c.lineWidth = Math.max(0.6, 0.05 * k);   // 땀 자국
+    const start = Math.ceil(((ax * ux + ay * uy) / 0.3)) * 0.3 - (ax * ux + ay * uy);   // 위치에 따라 고정된 간격
+    for (let d = start; d <= len; d += 0.3) {
+      const x = (ax + ux * d + nx * o) * k, y = (ay + uy * d + ny * o) * k;
+      c.beginPath(); c.moveTo(x - nx * 0.2 * k, y - ny * 0.2 * k); c.lineTo(x + nx * 0.2 * k, y + ny * 0.2 * k); c.stroke();
+    }
+  }
+}
+function renderBack(cv, k, withDots = true) {
+  const c = cv.getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  c.save(); clipArea(c, k);
+  for (const st of state.strokes) {
+    const n = st.p.length / 2;
+    for (let i = 0; i < Math.max(1, n - 1); i++) stampBackSegment(c, k, st, i);
+  }
+  if (withDots) for (const d of state.dots || []) drawBackDot(c, d[0] * k, d[1] * k, k, YARN[d[2]].hex);
+  c.restore();
+}
+// 펀치니들 고리의 뒷면: 짧게 꿰맨 실땀
+function drawBackDot(c, x, y, k, hex, grow = 1) {
+  const w = 0.32 * k * grow;
+  c.lineCap = 'round';
+  c.strokeStyle = 'rgba(30, 20, 10, .35)'; c.lineWidth = 0.22 * k;
+  c.beginPath(); c.moveTo(x - w + 1, y + 1.5); c.lineTo(x + w + 1, y + 1.5); c.stroke();
+  c.strokeStyle = hex; c.lineWidth = 0.2 * k;
+  c.beginPath(); c.moveTo(x - w, y); c.lineTo(x + w, y); c.stroke();
+  c.fillStyle = shade(hex, -0.35);
+  c.beginPath(); c.arc(x - w, y, 0.06 * k, 0, TAU); c.arc(x + w, y, 0.06 * k, 0, TAU); c.fill();
+}
+
 /* ===== 길이 조절: 긴 털과 짧게 민 털을 칸별로 섞어 그림 ===== */
 // state.shave: 칸마다 '1'이면 짧게 민 곳
 const pileCache = { key: '', long: null, short: null };

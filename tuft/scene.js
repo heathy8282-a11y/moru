@@ -170,23 +170,36 @@ function drawSketch(alpha) {
 
 /* ----- 7. 본드 바르기: 뒷면을 붓으로 문질러 덮기 ----- */
 const glueStep = (() => {
-  let need = null, wet = null, covered = 0, total = 0, brush = null, last = null, dry = -1, sloshAt = 0;
+  let need = null, wet = null, covered = 0, total = 0, brush = null, last = null, dry = -1, sloshAt = 0, blink = 0, blinkCells = [];
+  const DRY = 2.4;   // 말리는 연출 시간(초)
   const backCv = document.createElement('canvas'), glueCv = document.createElement('canvas'), maskCv = document.createElement('canvas');
   const BR = 1.6;   // 붓 반지름(cm)
-  const slosh = () => { tone(110 + Math.random() * 40, 70, 0.12, 0.12, 'sine'); tone(320, 180, 0.06, 0.04, 'triangle'); };
-  function show() {
+  const slosh = () => { tone(110 + Math.random() * 40, 70, 0.12, 0.12, 'sine'); tone(320, 180, 0.06, 0.04, 'triangle'); };   // 쓱싹
+  const gaps = () => { const out = []; for (let n = 0; n < need.length; n++) if (need[n] && !wet[n]) out.push(n); return out; };
+  function startDry() { dry = 0; tone(300, 600, 0.6, 0.08, 'sine'); show(); }
+  function tryDry() {
+    const pct = total ? covered / total : 1, g = gaps();
+    if (pct < 0.9) {
+      blinkCells = g; blink = 2.2; buzz([20, 60, 20]); tone(300, 240, 0.2, 0.15, 'triangle');
+      show('여기 실이 빠질 수 있어요! 깜빡이는 곳에도 본드를 발라 주세요');
+      return;
+    }
+    if (g.length) { blinkCells = g; blink = 1.2; }
+    startDry();
+  }
+  function show(msg) {
     const pct = total ? Math.round(covered / total * 100) : 100;
     if (dry >= 0) {
-      setMsg('본드가 마르는 중이에요… 마르면 털이 빠지지 않아요');
-      setExtra(el('p', { class: 'small' }, '바른 곳 100%'));
+      setMsg('본드가 마르는 중이에요… 시계가 빨리 돌아가요. 마르면 실이 빠지지 않아요');
+      setExtra(el('p', { class: 'small' }, `바른 곳 ${pct}%`));
       setActions([{ label: '말리는 중…', disabled: true, on: () => {} }]);
       return;
     }
-    setMsg('원단을 뒤집었어요. 털이 박힌 뒷면을 붓으로 문질러 본드를 골고루 발라요');
+    setMsg(msg || '건을 쏜 뒷면이에요. 실이 박힌 곳을 붓으로 쓱싹쓱싹 문질러 본드를 골고루 발라요');
     setExtra(el('p', { class: 'small', id: 'gluePct' }, `바른 곳 ${pct}%${pct < 90 ? ' · 90%를 넘기면 말릴 수 있어요' : ''}`));
     setActions([
       { label: '빨리 넘기기', kind: 'light', on: () => go(8) },
-      { label: '말리기', disabled: pct < 90, on: () => { dry = 0; tone(300, 600, 0.6, 0.08, 'sine'); show(); } }
+      { label: '말리기', disabled: !covered, on: tryDry }
     ]);
   }
   function paint(cm) {   // 붓이 닿은 털 칸을 본드 칸으로
@@ -208,8 +221,7 @@ const glueStep = (() => {
     enter() {
       const grid = computeGrid(), N = boardN();
       need = new Uint8Array(N * N); wet = new Uint8Array(N * N); covered = 0; total = 0; dry = -1;
-      // 뒷면은 좌우가 뒤집혀 보이므로 칸도 좌우로 뒤집어서 셈
-      for (let n = 0; n < N * N; n++) if (grid[n] >= 0) { need[Math.floor(n / N) * N + (N - 1 - n % N)] = 1; total++; }
+      for (let n = 0; n < N * N; n++) if (grid[n] >= 0) { need[n] = 1; total++; }   // 실이 박힌 칸
       backCv.width = 0; glueCv.width = glueCv.height = N * 12;
       show();
     },
@@ -236,19 +248,15 @@ const glueStep = (() => {
     draw(dt) {
       const { k, ox, oy, B } = geo;
       const px = Math.ceil(B * dpr);
-      if (backCv.width !== px) {   // 뒷면: 털 그림을 좌우로 뒤집고 어둡게, 실 땀 줄무늬
+      if (backCv.width !== px) {   // 뒷면: 5단계에서 쏜 실땀 그대로
         backCv.width = backCv.height = px;
         const b = backCv.getContext('2d');
         drawFabric(b, 0, 0, px, px, k * dpr);
-        b.save(); b.translate(px, 0); b.scale(-1, 1); b.globalAlpha = 0.75; b.drawImage(yarnLayer(), 0, 0, px, px); b.restore();
-        b.fillStyle = 'rgba(60, 45, 30, .18)'; b.fillRect(0, 0, px, px);
-        b.strokeStyle = 'rgba(255, 255, 255, .12)'; b.lineWidth = 1;
-        for (let y = 0; y < px; y += k * dpr * 0.5) { b.beginPath(); b.moveTo(0, y); b.lineTo(px, y); b.stroke(); }
+        b.drawImage(backLayer(), 0, 0, px, px);
       }
       ctx.fillStyle = '#b8875a';
       ctx.beginPath(); ctx.roundRect(ox - 12, oy - 12, B + 24, B + 24, 6); ctx.fill();
       ctx.drawImage(backCv, ox, oy, B, B);
-      // 본드(뒷면 좌표 → 화면은 좌우 반대로 보이지만 손가락 자리에 칠해지게 그대로 씀)
       // 본드는 털이 박힌 곳에만 묻게 (뒷면 털 모양으로 가림)
       const shine = dry >= 0 ? Math.max(0, 1 - dry / 1.6) : 1;
       if (maskCv.width !== px) maskCv.width = maskCv.height = px;
@@ -256,7 +264,7 @@ const glueStep = (() => {
       m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, px, px);
       m.drawImage(glueCv, 0, 0, px, px);
       m.globalCompositeOperation = 'destination-in';
-      m.save(); m.translate(px, 0); m.scale(-1, 1); m.drawImage(yarnLayer(), 0, 0, px, px); m.restore();
+      m.drawImage(backLayer(), 0, 0, px, px);
       ctx.save();
       ctx.globalAlpha = 0.3 + 0.25 * shine;            // 젖었을 때 더 하얗고, 마르면 투명해짐
       ctx.drawImage(maskCv, ox, oy, B, B);
@@ -270,14 +278,34 @@ const glueStep = (() => {
         ctx.fillStyle = '#f1ede2'; ctx.beginPath(); ctx.moveTo(-8, -22); ctx.lineTo(8, -22); ctx.quadraticCurveTo(4, 4, 0, 6); ctx.quadraticCurveTo(-4, 4, -8, -22); ctx.fill();
         ctx.restore();
       }
-      if (dry >= 0) {   // 말리기: 김이 모락모락
-        dry += dt;
-        ctx.strokeStyle = 'rgba(255, 255, 255, .5)'; ctx.lineWidth = 3;
-        for (let i = 0; i < 4; i++) {
-          const x = ox + B * (0.2 + i * 0.2), y = oy + B * 0.6 - ((dry * 80 + i * 30) % (B * 0.5));
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x + 10, y - 15, x - 10, y - 30, x, y - 45); ctx.stroke();
+      if (blink > 0 && blinkCells.length) {   // 안 바른 곳 깜빡임
+        blink -= dt;
+        if (Math.sin(blink * 14) > 0) {
+          const N = boardN();
+          ctx.fillStyle = 'rgba(200, 60, 50, .45)';
+          for (const n of blinkCells) ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k, k);
         }
-        if (dry > 1.6) { dry = -1; chime([523, 659, 784]); buzz(15); go(8); }
+      }
+      if (dry >= 0) {   // 말리기: 시계 바늘이 빠르게 돎
+        const before = Math.floor(dry / DRY * 12);
+        dry += dt;
+        const t = Math.min(1, dry / DRY), cx = ox + B / 2, cy = oy + B / 2, r = Math.min(70, B * 0.22);
+        if (Math.floor(t * 12) !== before) tone(1400, 1400, 0.02, 0.06, 'square');   // 째깍
+        ctx.fillStyle = 'rgba(255, 252, 244, .92)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#5a4a3a'; ctx.lineWidth = 4; ctx.stroke();
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 12; i++) {
+          const a = i / 12 * TAU;
+          ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r * 0.82, cy + Math.sin(a) * r * 0.82); ctx.lineTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92); ctx.stroke();
+        }
+        const hand = (a, len, w) => { ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.sin(a) * len, cy - Math.cos(a) * len); ctx.stroke(); };
+        hand(t * TAU * 6, r * 0.75, 3);          // 분침: 6바퀴
+        hand(t * TAU * 0.5, r * 0.5, 5);         // 시침
+        const mins = Math.round(t * 360);
+        ctx.fillStyle = '#5a4a3a'; ctx.font = '700 15px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(mins < 60 ? `${mins}분` : `${Math.floor(mins / 60)}시간 ${mins % 60 ? (mins % 60) + '분' : ''}`.trim(), cx, cy + r + 24);
+        ctx.textAlign = 'left';
+        if (dry > DRY) { dry = -1; chime([523, 659, 784]); buzz(15); go(8); }
       }
     }
   };

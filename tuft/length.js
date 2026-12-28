@@ -142,7 +142,7 @@ const lengthStep = (() => {
       if (!state.shave || state.shave.length !== N * N) state.shave = '0'.repeat(N * N);
       live = state.shave.split(''); history = []; touched.clear(); dust = []; pileDirty = true;
       flip = 0; tone(220, 520, 0.4, 0.12, 'triangle'); buzz(15);
-      show('원단을 프레임에서 떼어 앞면으로 뒤집었어요. 영역마다 길게 남길지, 짧게 밀지 골라요');
+      show('본드가 말랐어요. 프레임에서 떼어 앞면으로 뒤집었어요. 영역마다 길게 남길지, 짧게 밀지 골라요');
     },
     leave() { motorSound.stop(); if (live) state.shave = live.join(''); saveDraft(); },
     down(e, p) {
@@ -176,9 +176,13 @@ const lengthStep = (() => {
         ctx.save(); ctx.translate(ox + B / 2, oy + B / 2 - lift); ctx.scale(sx, 1); ctx.translate(-B / 2, -B / 2);
         ctx.fillStyle = 'rgba(40, 28, 16, .2)'; ctx.fillRect(6, 10 + lift, B, B);
         drawFabric(ctx, 0, 0, B, B, geo.k);
-        if (sx < 0) {            // 뒷면: 실이 박힌 자리와 본드
-          ctx.globalAlpha = 0.45; ctx.drawImage(yarnLayer(), 0, 0, B, B); ctx.globalAlpha = 1;
-          ctx.fillStyle = 'rgba(235, 225, 200, .45)'; ctx.fillRect(0, 0, B, B);
+        if (sx < 0) {            // 뒷면: 쏜 실땀 + 마른 본드 막 (뒤집혀 보이지 않게 한 번 더 뒤집어 그림)
+          ctx.save(); ctx.translate(B, 0); ctx.scale(-1, 1);
+          drawFabric(ctx, 0, 0, B, B, geo.k);
+          ctx.drawImage(backLayer(), 0, 0, B, B);
+          ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'source-atop';
+          ctx.fillStyle = '#f6f2e8'; ctx.fillRect(0, 0, B, B);
+          ctx.restore();
         } else ctx.drawImage(pileLayer(), 0, 0, B, B);
         ctx.restore();
         return;

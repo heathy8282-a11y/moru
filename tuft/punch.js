@@ -2,6 +2,7 @@
 /* ===== 6. 펀치니들로 포인트 주기 (선택, 추가 금액) ===== */
 const punchStep = (() => {
   const GAP = 0.45, MAX = 600;          // 끌 때 고리 사이(cm), 최대 고리 수
+  let side = 'back', flipT = -1;   // 뒷면에서 찍고, 앞면 보기로 잠깐 확인
   let color = 4, group = 0, added = 0, pos = null, lastCm = null, pops = [], baseCv = document.createElement('canvas'), baseDirty = true, warnAt = 0;
 
   const popSound = () => { tone(1500, 650, 0.045, 0.22, 'triangle'); tone(260, 180, 0.05, 0.12, 'sine', 0.01); };
@@ -20,9 +21,21 @@ const punchStep = (() => {
       el('button', { type: 'button', class: 'chip tool', style: `--yarn:${YARN[color].hex}`, on: palette },
         el('span', { class: 'dot', 'aria-hidden': 'true' }), `바늘 실 ${YARN[color].name}`, el('small', {}, ' 바꾸기')));
   }
+  function turn() {
+    flipT = 0; tone(220, 520, 0.4, 0.12, 'triangle'); buzz(12);
+    for (const b of document.querySelectorAll('#actions button, #extra button')) b.disabled = true;
+  }
+  const extras = () => [needleChip(), priceNote(),
+    el('button', { type: 'button', class: 'chip', disabled: !state.dots.length, on: turn }, '앞면 보기')];
   function show(msg) {
-    setMsg(msg || '펀치니들은 털 위에 작고 봉긋한 고리를 더해 입체적인 포인트를 주는 단계예요. 눈, 하트, 작은 글씨처럼 도드라지게 하고 싶은 곳에 써 보세요.');
-    setExtra(needleChip(), priceNote());
+    if (side === 'front') {
+      setMsg(msg || '앞면이에요. 뒷면에서 찍은 자리에 작고 봉긋한 고리가 올라왔어요');
+      setExtra(el('p', { class: 'small' }, '찍기는 뒷면에서 해요'));
+      setActions([{ label: '뒷면으로 돌아가기', on: turn }]);
+      return;
+    }
+    setMsg(msg || '펀치니들은 털 위에 작고 봉긋한 고리를 더해 입체적인 포인트를 주는 단계예요. 눈, 하트, 작은 글씨처럼 도드라지게 하고 싶은 곳에 써 보세요. 바늘은 뒷면에서 콕콕 찍어요');
+    setExtra(...extras());
     setActions([
       { label: '되돌리기', kind: 'light', disabled: !state.dots.length, on: undo },
       state.dots.length
@@ -42,7 +55,7 @@ const punchStep = (() => {
     if (!state.dots.length) return;
     const g = state.dots[state.dots.length - 1][3];
     state.dots = state.dots.filter(d => d[3] !== g);
-    state.punch = state.dots.length > 0; yarnDirty = true; pops = []; saveDraft();
+    state.punch = state.dots.length > 0; yarnDirty = backDirty = true; pops = []; saveDraft();
     tone(500, 300, 0.1, 0.12); show(state.dots.length ? '방금 찍은 고리를 뺐어요' : '고리를 다 뺐어요. 추가 금액도 빠졌어요');
   }
   function punchAt(cm, screen) {
@@ -55,25 +68,26 @@ const punchStep = (() => {
     const first = !state.dots.length;
     state.dots.push([Math.round(cm.x * 10) / 10, Math.round(cm.y * 10) / 10, color, group]);
     pops.push({ x: screen.x, y: screen.y, t: 0 }); added++;
+    yarnDirty = backDirty = true;   // 앞면 보기와 다음 단계 그림을 새로
     popSound(); buzz(8);
     if (first) { state.punch = true; tone(880, 1320, 0.12, 0.15, 'sine', 0.05); show(`펀치니들 포인트 +${won(CONFIG.price.punch)}이 붙었어요`); }
-    else if (state.dots.length % 5 === 0) setExtra(needleChip(), priceNote());
+    else if (state.dots.length % 5 === 0) setExtra(...extras());
     return true;
   }
   return {
     enter() {
-      gridNow = computeGrid(); baseDirty = true; pops = [];
+      gridNow = computeGrid(); baseDirty = true; pops = []; side = 'back'; flipT = -1;
       // 5단계로 돌아가 털을 지웠다면, 털이 없어진 자리의 고리도 뺌
       const before = state.dots.length;
       state.dots = state.dots.filter(d => onYarn(d[0], d[1]));
-      if (state.dots.length !== before) yarnDirty = true;
+      if (state.dots.length !== before) yarnDirty = backDirty = true;
       group = state.dots.reduce((m, d) => Math.max(m, d[3] + 1), 0);
       state.punch = state.dots.length > 0;
       show();
     },
-    leave() { state.punch = state.dots.length > 0; yarnDirty = true; saveDraft(); },
+    leave() { state.punch = state.dots.length > 0; yarnDirty = backDirty = true; saveDraft(); },
     down(e, p) {
-      if (pos) return;
+      if (pos || side !== 'back' || flipT >= 0) return;
       pos = p; lastCm = toCm(p); group++; added = 0;
       punchAt(lastCm, p);
     },
@@ -95,7 +109,7 @@ const punchStep = (() => {
       pos = null; saveDraft();
       if (added > 1) show();
       else if (added === 1) {   // 한 번 콕 찍은 뒤에는 안내 글(추가 금액, 털 밖 안내)을 그대로 두고 버튼만 바꿈
-        setExtra(needleChip(), priceNote());
+        setExtra(...extras());
         setActions([
           { label: '되돌리기', kind: 'light', on: undo },
           { label: '다 찍었어요', on: () => { chime([523, 659, 784]); go(7); } }
@@ -106,22 +120,33 @@ const punchStep = (() => {
       const { ox, oy, B, k } = geo;
       const px = Math.ceil(B * dpr);
       if (baseCv.width !== px) { baseCv.width = baseCv.height = px; baseDirty = true; }
-      if (baseDirty) {            // 털만 (고리는 아래에서 매번 그림)
-        const keep = state.dots; state.dots = [];
-        renderPile(baseCv, k * dpr); state.dots = keep; baseDirty = false;
+      if (baseDirty) {            // 뒷면 실땀만 (펀치니들 땀은 아래에서 매번 그림)
+        renderBack(baseCv, k * dpr, false); baseDirty = false;
       }
-      drawBoard({});
-      ctx.drawImage(baseCv, ox, oy, B, B);
-      // 고리: 방금 찍은 것은 볼록 튀어 오름
-      ctx.save(); ctx.translate(ox, oy); clipArea(ctx, k, 0.4);
-      const fresh = state.dots.length - pops.length;
-      state.dots.forEach((d, i) => {
-        const pop = i >= fresh ? pops[i - fresh] : null;
-        let grow = 1;
-        if (pop) { const t = Math.min(1, pop.t / 0.18); grow = t < 1 ? 0.3 + 0.95 * t : 1 + Math.max(0, 0.25 - (pop.t - 0.18) * 2.5) * Math.sin((pop.t - 0.18) * 30) * 0.3; }
-        drawPunchLoop(ctx, d[0] * k, d[1] * k, k, YARN[d[2]].hex, grow);
-      });
-      ctx.restore();
+      const back = () => {
+        drawBoard({});
+        ctx.drawImage(baseCv, ox, oy, B, B);
+        // 뒷면 땀: 방금 찍은 것은 콕 들어가며 생김
+        ctx.save(); ctx.translate(ox, oy); clipArea(ctx, k, 0.4);
+        const fresh = state.dots.length - pops.length;
+        state.dots.forEach((d, i) => {
+          const pop = i >= fresh ? pops[i - fresh] : null;
+          let grow = 1;
+          if (pop) { const t = Math.min(1, pop.t / 0.15); grow = t < 1 ? 1.6 - 0.6 * t : 1; }
+          drawBackDot(ctx, d[0] * k, d[1] * k, k, YARN[d[2]].hex, grow);
+        });
+        ctx.restore();
+      };
+      const front = () => { drawBoard({}); ctx.drawImage(yarnLayer(), ox, oy, B, B); };   // 앞면: 털 + 봉긋한 고리
+      if (flipT >= 0) {
+        flipT = Math.min(1, flipT + dt * 1.4);
+        ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);
+        flipDraw(flipT, side === 'back' ? back : front, side === 'back' ? front : back);
+        if (flipT >= 1) { flipT = -1; side = side === 'back' ? 'front' : 'back'; show(); }
+        return;
+      }
+      if (side === 'front') { front(); return; }
+      back();
       for (const p of pops) p.t += dt;
       while (pops.length && pops[0].t > 0.6) pops.shift();
       if (pos) {                   // 펀치니들 바늘

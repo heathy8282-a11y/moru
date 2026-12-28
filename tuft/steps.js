@@ -3,7 +3,7 @@
 const canvas = $('c'), ctx = canvas.getContext('2d');
 let W = 0, H = 0, dpr = 1, time = 0;
 let geo = { k: 10, ox: 0, oy: 0, B: 300 };
-let yarnCv = document.createElement('canvas'), yarnDirty = true;
+let yarnCv = document.createElement('canvas'), yarnDirty = true, backCv = document.createElement('canvas'), backDirty = true;
 
 function layout() {
   const box = $('work').getBoundingClientRect();
@@ -13,14 +13,28 @@ function layout() {
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   const N = boardN(), B = Math.max(100, Math.min(W, H) - 24);
   geo = { k: B / N, B, ox: (W - B) / 2, oy: (H - B) / 2 };
-  yarnDirty = true;
+  yarnDirty = backDirty = true;
 }
 const toCm = p => ({ x: (p.x - geo.ox) / geo.k, y: (p.y - geo.oy) / geo.k });
 function yarnLayer() {
   const px = Math.ceil(geo.B * dpr);
-  if (yarnCv.width !== px) { yarnCv.width = yarnCv.height = px; yarnDirty = true; }
+  if (yarnCv.width !== px) { yarnCv.width = yarnCv.height = px; yarnDirty = backDirty = true; }
   if (yarnDirty) { renderYarn(yarnCv, geo.k * dpr); drawDots(yarnCv.getContext('2d'), geo.k * dpr); yarnDirty = false; }
   return yarnCv;
+}
+function backLayer() {   // 뒷면(실땀) 화면용
+  const px = Math.ceil(geo.B * dpr);
+  if (backCv.width !== px) { backCv.width = backCv.height = px; backDirty = true; }
+  if (backDirty) { renderBack(backCv, geo.k * dpr); backDirty = false; }
+  return backCv;
+}
+// 원단 뒤집기: t 0→1 동안 가로로 납작해졌다 펴짐. 앞 절반은 drawA, 뒤 절반은 drawB
+function flipDraw(t, drawA, drawB) {
+  const { ox, oy, B } = geo, sx = Math.max(0.02, Math.abs(Math.cos(Math.PI * t))), lift = Math.sin(Math.PI * t) * 16;
+  ctx.save();
+  ctx.translate(ox + B / 2, oy + B / 2 - lift); ctx.scale(sx, 1); ctx.translate(-(ox + B / 2), -(oy + B / 2));
+  (t < 0.5 ? drawA : drawB)();
+  ctx.restore();
 }
 
 /* 작업판 그리기 도우미 */
@@ -213,6 +227,7 @@ function drawGuideOnly() {
 /* ===== 5. 터프팅 건 ===== */
 const gunStep = (() => {
   let cur = 0, live = null, last = null, lastT = 0, buzzAt = 0, swap = 0, blink = 0, blinkCells = null, warned = false, gunPos = null;
+  let phase = 'shoot', flipT = -1, flipEnd = null;   // shoot: 뒷면에서 쏘기, front: 뒤집어서 앞면 확인
   function startSlots() {
     if (state.slots.length) return;
     const fromGuide = guideColorList().slice(0, CONFIG.maxColors);
@@ -242,12 +257,25 @@ const gunStep = (() => {
     const extra = Math.max(0, state.slots.length - CONFIG.baseColors);
     return el('p', { class: 'small' }, `실 ${state.slots.length}색` + (extra ? ` · 색 추가 +${won(extra * CONFIG.price.extraColor)}` : ` · 기본 ${CONFIG.baseColors}색까지 추가 금액 없음`));
   }
+  function startFlip(end) {   // 뒤집는 동안 버튼은 자리를 지키되 눌리지 않게 (화면이 흔들리지 않게)
+    flipT = 0; flipEnd = end; tone(220, 520, 0.4, 0.12, 'triangle'); buzz(15);
+    for (const b of document.querySelectorAll('#actions button')) b.disabled = true;
+  }
   function show(msg) {
-    setMsg(msg || '실을 고르고 꾹 누른 채 움직이면 털이 채워져요. 같은 실을 한 번 더 누르면 색을 바꿔요');
+    if (phase === 'front') {
+      setMsg(msg || '앞면이에요! 뒷면에서 쏜 실이 이렇게 복슬한 털로 올라왔어요');
+      setExtra(el('p', { class: 'small' }, '더 쏘고 싶으면 다시 뒤집어서 이어 쏠 수 있어요'));
+      setActions([
+        { label: '더 쏘기', kind: 'light', on: () => startFlip(() => { phase = 'shoot'; show('다시 뒷면이에요. 이어서 쏴요'); }) },
+        { label: '다시 뒤집어서 다음으로', on: () => startFlip(() => { chime([523, 659, 784]); go(6); }) }
+      ]);
+      return;
+    }
+    setMsg(msg || '지금 보이는 쪽은 원단 뒷면이에요. 실을 고르고 꾹 누른 채 움직이면 실이 박혀요. 털은 반대쪽 앞면으로 올라와요');
     setExtra(threadBar(), priceLine());
     setActions([
       { label: '되돌리기', kind: 'light', disabled: !state.strokes.length, on: undo },
-      { label: '다 쐈어요', on: finish }
+      { label: '뒤집어서 확인하기', on: finish }
     ]);
   }
   function pickSlot(s) {
@@ -266,7 +294,7 @@ const gunStep = (() => {
         type: 'button', class: 'swatch', disabled: taken, style: `--yarn:${y.hex}`, 'aria-label': `실 ${y.no} ${y.name}${taken ? ' (이미 고름)' : ''}`,
         on: () => {
           if (adding) state.slots.push(i); else state.slots[slot] = i;
-          closeSheet(); yarnDirty = true; saveDraft(); pickSlot(slot);
+          closeSheet(); yarnDirty = backDirty = true; saveDraft(); pickSlot(slot);
         }
       }, el('span', { class: 'ball' }), el('small', {}, `${y.no} ${y.name}`)));
     });
@@ -279,14 +307,14 @@ const gunStep = (() => {
         type: 'button', class: 'btn light', on: () => {
           state.slots.splice(slot, 1);
           for (const st of state.strokes) if (st.s > slot) st.s--;
-          cur = Math.min(cur, state.slots.length - 1); closeSheet(); yarnDirty = true; saveDraft(); show('실 칸을 뺐어요');
+          cur = Math.min(cur, state.slots.length - 1); closeSheet(); yarnDirty = backDirty = true; saveDraft(); show('실 칸을 뺐어요');
         }
       }, '이 실 칸 빼기'));
     }
     openSheet(adding ? `${slot + 1}번째 실 고르기` : `${slot + 1}번 실 바꾸기`, ...kids);
   }
   function undo() {
-    state.strokes.pop(); state.shave = null; state.cut = null; yarnDirty = true; saveDraft();
+    state.strokes.pop(); state.shave = null; state.cut = null; yarnDirty = backDirty = true; saveDraft();
     tone(500, 300, 0.1, 0.12); show('마지막 줄을 뺐어요');
   }
   function emptyNeeded() {
@@ -317,9 +345,10 @@ const gunStep = (() => {
       used.forEach((u, i) => { map[i] = u ? n++ : -1; });
       state.slots = state.slots.filter((_, i) => used[i]);
       for (const st of state.strokes) st.s = map[st.s];
-      cur = 0; yarnDirty = true;
+      cur = 0; yarnDirty = backDirty = true;
     }
-    chime([523, 659, 784]); go(6);
+    yarnDirty = true;
+    startFlip(() => { phase = 'front'; chime([523, 659, 784]); show(); });
   }
   function addPoint(p) {
     const q = softClamp(p.x, p.y);
@@ -327,17 +356,18 @@ const gunStep = (() => {
     const pp = live.p, n = pp.length;
     if (n && Math.hypot(pp[n - 2] - x, pp[n - 1] - y) < 0.15) return false;
     pp.push(x, y);
-    const c = yarnLayer().getContext('2d'), k = geo.k * dpr;
+    const c = backLayer().getContext('2d'), k = geo.k * dpr;   // 쏘는 쪽은 뒷면
     c.save(); clipArea(c, k);
-    stampSegment(c, k, live, Math.max(0, pp.length / 2 - 2));
+    stampBackSegment(c, k, live, Math.max(0, pp.length / 2 - 2));
     c.restore();
+    yarnDirty = true;   // 앞면 털은 뒤집을 때 다시 그림
     return true;
   }
   return {
-    enter() { startSlots(); cur = clamp(cur, 0, state.slots.length - 1); warned = false; show(); },
+    enter() { startSlots(); cur = clamp(cur, 0, state.slots.length - 1); warned = false; phase = 'shoot'; flipT = -1; show(); },
     leave() { gunSound.stop(); saveDraft(); },
     down(e, p) {
-      if (live) return;
+      if (live || phase !== 'shoot' || flipT >= 0) return;
       live = { s: cur, p: [] }; state.strokes.push(live); state.shave = null; state.cut = null;   // 털이 바뀌면 길이 조절은 다시
       gunPos = p; last = p; lastT = performance.now();
       gunSound.start(); buzz(20);
@@ -357,9 +387,17 @@ const gunStep = (() => {
       live = null; gunPos = null; gunSound.stop(); saveDraft(); show();
     },
     draw(dt) {
-      drawBoard({ guide: 0.32 });
-      ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B);
-      drawSketch(0.3);   // 털 위로도 연하게 보여 따라 쏘기 쉽게
+      const back = () => { drawBoard({ guide: 0.32 }); drawSketch(0.45); ctx.drawImage(backLayer(), geo.ox, geo.oy, geo.B, geo.B); };
+      const front = () => { drawBoard({}); ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B); };
+      if (flipT >= 0) {   // 원단 뒤집는 중
+        flipT = Math.min(1, flipT + dt * 1.4);
+        ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);
+        flipDraw(flipT, phase === 'shoot' ? back : front, phase === 'shoot' ? front : back);
+        if (flipT >= 1) { flipT = -1; const f = flipEnd; flipEnd = null; if (f) f(); }
+        return;
+      }
+      if (phase === 'front') { front(); return; }
+      back();
       const { k, ox, oy } = geo, N = boardN();
       if (blink > 0 && blinkCells) {
         blink -= dt;
@@ -457,7 +495,7 @@ function go(n) {
   $('work').scrollTop = 0;
 }
 function restart() {
-  clearDraft(); state = freshState(); photoImg = null; yarnDirty = true;
+  clearDraft(); state = freshState(); photoImg = null; yarnDirty = backDirty = true;
   steps.forEach(s => { s.art = null; s.scene = null; });
   go(1);
 }

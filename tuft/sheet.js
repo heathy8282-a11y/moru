@@ -142,7 +142,7 @@ function drawRoom(c, w, h, room, art) {
 function workOrder() {
   const W = 1080, N = boardN(), cs = Math.floor(860 / N), gw = cs * N;
   const { grid, cut, count, edge } = finalShape();
-  const H = 260 + gw + 144 + state.slots.length * 54 + 330 + 260;
+  const H = 260 + gw + 176 + state.slots.length * 54 + 330 + 260;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   const font = (s, b = 400) => `${b} ${s}px "Noto Sans KR", system-ui, sans-serif`;
@@ -227,6 +227,7 @@ function workOrder() {
   c.font = font(24);
   const notes = [
     punchNote(),
+    '화면 그림은 앞면 기준. 뒷면에서 쏠 때는 좌우를 뒤집어 쏘기',
     lengthNote(grid),
     isMirror() ? '마감: 오린 뒤 받침판에 붙이고 가운데 거울 끼우기, 벽걸이 고리' : '마감: 액자에 끼우고 뒤판 닫기, 벽걸이 고리',
     '손님이 쏜 삐뚤거림을 살려서 만들기'
