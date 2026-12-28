@@ -95,8 +95,8 @@ const chooseStep = {
   pick(kind) {
     if (state.product !== kind) {
       const had = state.strokes.length || state.guide;
-      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.outer = null; state.dots = []; state.punch = false; state.sketch = [];
-      guideCv = null; guideKey = '';
+      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.outer = null; state.dots = []; state.punch = false; state.sketch = []; state.sketchAuto = true; state.sketchKey = '';
+      guideCv = null; guideOut = null; guideKey = '';
       if (photoImg) fitPhoto(photoImg);
       if (had) setMsg('작업판 모양이 달라져서 쏜 털은 비웠어요');
     }
@@ -359,7 +359,8 @@ const gunStep = (() => {
       return;
     }
     setMsg(msg || '지금 보이는 쪽은 원단 뒷면이에요. 실을 고르고 꾹 누른 채 움직이면 실이 박혀요. 털은 반대쪽 앞면으로 올라와요');
-    setExtra(threadBar(), priceLine(), el('div', { class: 'chips' }, guideToggle(() => show())), holeNote());
+    setExtra(threadBar(), priceLine(), el('div', { class: 'chips' }, guideToggle(() => show())), holeNote(),
+      state.sketch.length ? el('p', { class: 'small' }, '스케치 선은 참고용이에요. 실제로 쏜 색과 자리대로 만들어요') : null);
     setActions([
       { label: '되돌리기', kind: 'light', disabled: !state.strokes.length, on: undo },
       { label: '뒤집어서 확인하기', on: finish }

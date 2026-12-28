@@ -100,7 +100,7 @@ function guideToggle(after) {
 
 /* ===== 단순화: 매끄러운 색 덩어리 ===== */
 const GS = 4, GOUT = 10;            // 계산은 1cm = 4px, 그림은 1cm = 10px
-let guideCv = null, guideKey = '', guideTimer = 0;
+let guideCv = null, guideOut = null, guideKey = '', guideTimer = 0;   // guideOut: 1cm = 10px 칸 색 지도
 
 function toLab(r, g, b) {
   const f = c => { c /= 255; return c > 0.04045 ? Math.pow((c + 0.055) / 1.055, 2.4) : c / 12.92; };
@@ -287,7 +287,7 @@ function blur(src, M, sigma) {
 // 사진 → 다듬기 → 대표 색 → 실 색 → 작은 조각 합치기 → 매끄러운 경계
 // 돌려주는 값: 칸마다 YARN 번호 문자열 (5단계 실 색 시작값용). 그림은 guideCv에
 function makeGuide() {
-  guideCv = null;
+  guideCv = null; guideOut = null;
   if (!photoImg) return null;
   const N = boardN(), M = N * GS, n = M * M;
   const cv = document.createElement('canvas');
@@ -340,6 +340,7 @@ function makeGuide() {
     }
   }
   mergeSmall(out, O, GOUT, 1);         // 흐림으로 생긴 부스러기 정리 (1cm 규칙)
+  guideOut = out;
   guideCv = document.createElement('canvas');
   guideCv.width = guideCv.height = O;
   const g = guideCv.getContext('2d'), img = g.createImageData(O, O), px = img.data;
@@ -361,7 +362,7 @@ function makeGuide() {
 const guideInputs = () => JSON.stringify([state.product, state.photo, state.crop, state.guideDetail, state.guideColors, photoImg ? photoImg.src.length : 0]);
 function ensureGuide() {
   clearTimeout(guideTimer);
-  if (!state.hasPhoto || !photoImg) { guideCv = null; guideKey = ''; return; }
+  if (!state.hasPhoto || !photoImg) { guideCv = null; guideOut = null; guideKey = ''; return; }
   const key = guideInputs();
   if (key === guideKey && guideCv) return;
   guideKey = key; state.guide = makeGuide();
@@ -376,4 +377,112 @@ function guideColorList() {
   const count = new Map();
   for (const ch of state.guide) if (ch !== '.') count.set(ch, (count.get(ch) || 0) + 1);
   return [...count.keys()].sort((a, b) => count.get(b) - count.get(a)).map(ch => ch.charCodeAt(0) - 97);
+}
+
+/* ===== 자동 밑그림 선: 단순화 색 덩어리의 경계를 이어 선으로 (4단계) ===== */
+// 선 줄이기 (Douglas–Peucker)
+function simplifyLine(pts, eps) {
+  const n = pts.length / 2;
+  if (n < 3) return pts.slice();
+  const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1;
+  const stack = [[0, n - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let far = -1, most = eps;
+    for (let i = a + 1; i < b; i++) {
+      const d = segDist(pts[i * 2], pts[i * 2 + 1], pts[a * 2], pts[a * 2 + 1], pts[b * 2], pts[b * 2 + 1]);
+      if (d > most) { most = d; far = i; }
+    }
+    if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(pts[i * 2], pts[i * 2 + 1]);
+  return out;
+}
+// 모서리 부드럽게 (Chaikin). closed면 고리
+function smoothLine(pts, closed, times = 2) {
+  let p = pts;
+  for (let t = 0; t < times; t++) {
+    const n = p.length / 2, out = [];
+    if (n < 3) return p;
+    if (!closed) out.push(p[0], p[1]);
+    const last = closed ? n : n - 1;
+    for (let i = 0; i < last; i++) {
+      const j = (i + 1) % n, ax = p[i * 2], ay = p[i * 2 + 1], bx = p[j * 2], by = p[j * 2 + 1];
+      out.push(ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25, ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75);
+    }
+    if (closed) out.push(out[0], out[1]); else out.push(p[p.length - 2], p[p.length - 1]);
+    p = out;
+  }
+  return p;
+}
+const lineLen = p => { let L = 0; for (let i = 2; i < p.length; i += 2) L += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return L; };
+
+function guideLines() {
+  if (!guideOut) return [];
+  const N = boardN(), O = N * GOUT, out = guideOut, c = O / 2, rArea = (areaR() - 0.3) * GOUT;
+  // 선이 될 경계인지: 서로 다른 색, 또는 사진 ↔ 빈 곳(오린 둘레, 사진 끝). 작업판 끝·거울 45cm 원 둘레는 선이 아님
+  const lab = (x, y) => x < 0 || y < 0 || x >= O || y >= O ? -2 : out[y * O + x];
+  const offOk = (x, y) => !isMirror() || Math.hypot(x + 0.5 - c, y + 0.5 - c) < rArea;
+  const want = (x1, y1, x2, y2) => {
+    const a = lab(x1, y1), b = lab(x2, y2);
+    if (a === b || a === -2 || b === -2) return false;
+    if (a === -1) return offOk(x1, y1);
+    if (b === -1) return offOk(x2, y2);
+    return true;
+  };
+  // 칸 사이 변: H(x, y) = 꼭짓점 (x,y)-(x+1,y), V(x, y) = (x,y)-(x,y+1)
+  const H = new Uint8Array((O + 1) * O), V = new Uint8Array(O * (O + 1));
+  for (let y = 0; y <= O; y++) for (let x = 0; x < O; x++) if (want(x, y - 1, x, y)) H[y * O + x] = 1;
+  for (let y = 0; y < O; y++) for (let x = 0; x <= O; x++) if (want(x - 1, y, x, y)) V[y * (O + 1) + x] = 1;
+  const edges = (x, y) => {   // 꼭짓점에 붙은 아직 안 쓴 변: [배열, 번호, 다음 x, 다음 y]
+    const e = [];
+    if (x > 0 && H[y * O + x - 1] === 1) e.push([H, y * O + x - 1, x - 1, y]);
+    if (x < O && H[y * O + x] === 1) e.push([H, y * O + x, x + 1, y]);
+    if (y > 0 && V[(y - 1) * (O + 1) + x] === 1) e.push([V, (y - 1) * (O + 1) + x, x, y - 1]);
+    if (y < O && V[y * (O + 1) + x] === 1) e.push([V, y * (O + 1) + x, x, y + 1]);
+    return e;
+  };
+  const degree = (x, y) => {
+    let d = 0;
+    if (x > 0 && H[y * O + x - 1]) d++;
+    if (x < O && H[y * O + x]) d++;
+    if (y > 0 && V[(y - 1) * (O + 1) + x]) d++;
+    if (y < O && V[y * (O + 1) + x]) d++;
+    return d;
+  };
+  const chains = [];
+  const walk = (x, y) => {   // (x, y)에서 갈림길이나 처음 자리에 닿을 때까지
+    const pts = [x, y], sx = x, sy = y;
+    for (;;) {
+      const e = edges(x, y);
+      if (!e.length) break;
+      const [arr, i, nx, ny] = e[0];
+      arr[i] = 2; x = nx; y = ny; pts.push(x, y);
+      if ((x === sx && y === sy) || degree(x, y) !== 2) break;
+    }
+    return pts;
+  };
+  for (let y = 0; y <= O; y++) for (let x = 0; x <= O; x++) {
+    const d = degree(x, y);
+    if (d && d !== 2) while (edges(x, y).length) chains.push(walk(x, y));
+  }
+  for (let y = 0; y <= O; y++) for (let x = 0; x <= O; x++) while (edges(x, y).length) chains.push(walk(x, y));   // 남은 건 닫힌 고리
+  // cm로 바꾸고 줄이고 부드럽게. 점이 너무 많으면 더 줄임
+  for (let eps = 0.15; ; eps *= 1.6) {
+    const lines = [];
+    let total = 0;
+    for (const ch of chains) {
+      const cm = ch.map(v => v / GOUT);
+      if (lineLen(cm) < 1) continue;
+      const closed = ch[0] === ch[ch.length - 2] && ch[1] === ch[ch.length - 1];
+      let p = simplifyLine(cm, eps);
+      if (closed && p.length >= 6) p = p.slice(0, -2);   // 고리는 마지막 점(=처음 점)을 빼고 부드럽게
+      p = smoothLine(p, closed && p.length >= 6).map(v => +v.toFixed(1));
+      if (p.length < 4 || lineLen(p) < 1) continue;
+      lines.push(p); total += p.length / 2;
+    }
+    lines.sort((a, b) => lineLen(b) - lineLen(a));
+    if ((total <= 4000 && lines.length <= 300) || eps > 2) return lines.slice(0, 300);
+  }
 }

@@ -24,7 +24,9 @@ function freshState() {
     photo: { x: 0, y: 0, w: 0 },   // 사진 가운데 위치와 폭(cm)
     hasPhoto: false, punch: false, room: 0,
     shave: null,        // 길이 조절: 칸마다 '1'이면 짧게 밀기, '0'이면 길게 남기기
-    sketch: [],         // 4단계 펜 선: [x, y, x, y, ...] 단위 cm (실물에는 영향 없음)
+    sketch: [],         // 4단계 펜 선: [x, y, x, y, ...] 단위 cm (쏠 때 보는 안내선, 실물에는 영향 없음)
+    sketchAuto: true,   // 사진에서 자동으로 만든 선 그대로인지 (직접 고치면 false)
+    sketchKey: '',      // 자동 선을 어떤 단순화에서 뽑았는지 (바뀌면 다시 뽑음)
     dots: [],           // 펀치니들 고리: [x, y, 실 번호, 묶음 번호]
     cut: null,          // 거울 가운데 구멍: 1도마다 가운데에서 잰 반지름(cm) 360개, 없으면 아직 안 오림
     outer: null         // 거울 바깥 둘레: 같은 방식 360개, 없으면 아직 안 오림
@@ -143,6 +145,8 @@ function loadDraft() {
     s.dots = (Array.isArray(d.dots) ? d.dots : []).filter(t => Array.isArray(t) && t.length === 4 && t.every(Number.isFinite) && YARN[t[2]]).slice(0, 600)
       .map(t => [t[0] + move, t[1] + move, t[2], t[3]]);
     s.sketch = (Array.isArray(d.sketch) ? d.sketch : []).filter(t => Array.isArray(t) && t.length >= 4 && t.length % 2 === 0 && t.every(Number.isFinite)).slice(0, 300).map(shift);
+    s.sketchAuto = d.sketchAuto !== false;
+    s.sketchKey = typeof d.sketchKey === 'string' && d.sketchKey.length < 4000 ? d.sketchKey : '';
     if (move && s.step > 9) s.step = 9;   // 바깥 둘레를 아직 안 오렸으니 마감부터
     s.hasPhoto = !!d.hasPhoto; s.punch = s.dots.length > 0; s.room = clamp(d.room | 0, 0, 2);
     return s;
