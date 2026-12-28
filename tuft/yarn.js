@@ -28,27 +28,30 @@ function clipArea(c, k, grow = 0.25) {
 // 고리 하나: 살짝 눌린 동그라미 + 그림자 + 반짝임
 // shortPile이 true면 바리깡으로 민 털: 작고 납작하고 반짝임 없음 (난수는 긴 털과 같은 4번만 써서 자리가 같게)
 let shortPile = false;
-function drawLoop(c, x, y, k, hex, rnd) {
+// sz: 고리 크기 배율 (건 한 줄은 0.8cm 폭 안에 작은 고리를 촘촘히 넣으려고 작게)
+function drawLoop(c, x, y, k, hex, rnd, sz = 1) {
   if (shortPile) {
-    const r = (0.17 + rnd() * 0.04) * k;
+    const r = (0.17 + rnd() * 0.04) * k * sz;
     c.fillStyle = shade(hex, -0.2 + rnd() * 0.1);
     c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
     c.fillStyle = shade(hex, -0.3);
-    c.fillRect(x + (rnd() - 0.5) * r, y + (rnd() - 0.5) * r, Math.max(1, 0.05 * k), Math.max(1, 0.05 * k));
+    c.fillRect(x + (rnd() - 0.5) * r, y + (rnd() - 0.5) * r, Math.max(1, 0.05 * k * sz), Math.max(1, 0.05 * k * sz));
     return;
   }
-  const rx = (0.3 + rnd() * 0.06) * k, ry = (0.24 + rnd() * 0.05) * k, a = rnd() * Math.PI;
+  const rx = (0.3 + rnd() * 0.06) * k * sz, ry = (0.24 + rnd() * 0.05) * k * sz, a = rnd() * Math.PI, u = k * sz;
   c.save(); c.translate(x, y); c.rotate(a);
   c.fillStyle = shade(hex, -0.32);
-  c.beginPath(); c.ellipse(0.04 * k, 0.06 * k, rx, ry, 0, 0, TAU); c.fill();
+  c.beginPath(); c.ellipse(0.04 * u, 0.06 * u, rx, ry, 0, 0, TAU); c.fill();
   c.fillStyle = shade(hex, rnd() * 0.14 - 0.07);
   c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, TAU); c.fill();
-  c.strokeStyle = shade(hex, 0.35); c.lineWidth = Math.max(0.6, 0.05 * k);
-  c.beginPath(); c.ellipse(-0.04 * k, -0.04 * k, rx * 0.55, ry * 0.5, 0, Math.PI * 1.1, Math.PI * 1.8); c.stroke();
+  c.strokeStyle = shade(hex, 0.35); c.lineWidth = Math.max(0.6, 0.05 * u);
+  c.beginPath(); c.ellipse(-0.04 * u, -0.04 * u, rx * 0.55, ry * 0.5, 0, Math.PI * 1.1, Math.PI * 1.8); c.stroke();
   c.restore();
 }
 
-const STEP_CM = 0.22, ACROSS = [-0.55, 0, 0.55];
+// 건 한 줄 = 실 한 줄. 폭 GUN_W(cm) 안에 작은 고리를 촘촘히 섞어 찍어 복슬하게 보이게 함
+const GUN_W = 0.8, STEP_CM = 0.09, PER_STEP = 2, LOOP_SZ = 0.62;
+const SPREAD = GUN_W / 2 - 0.2;        // 고리 가운데가 줄 가운데에서 벗어나는 최대 거리 (고리 반지름만큼 빼서 바깥 끝이 0.8cm)
 const carry = new WeakMap();   // 획마다 다음 고리까지 남은 거리
 // 획의 점 idx → idx+1 구간에 고리를 찍음. 처음부터 다시 그려도 같은 모양이 나옴
 function stampSegment(c, k, st, idx) {
@@ -59,16 +62,18 @@ function stampSegment(c, k, st, idx) {
   const rnd = seeded((ax * 1000 + ay * 7919 + idx * 104729) | 0);
   const nx = len ? -(by - ay) / len : 0, ny = len ? (bx - ax) / len : 1;
   let d = idx === 0 ? 0 : (carry.get(st) ?? 0);
-  if (len === 0 && idx === 0) {
-    for (const o of ACROSS) drawLoop(c, (ax + nx * o) * k, (ay + ny * o) * k, k, hex, rnd);
-    for (const o of ACROSS) drawLoop(c, (ax + ny * o) * k, (ay - nx * o) * k, k, hex, rnd);
+  if (len === 0 && idx === 0) {          // 콕 한 번: 동그란 털 한 송이
+    for (let i = 0; i < 9; i++) {
+      const a = rnd() * TAU, r = Math.sqrt(rnd()) * SPREAD;
+      drawLoop(c, (ax + Math.cos(a) * r) * k, (ay + Math.sin(a) * r) * k, k, hex, rnd, LOOP_SZ);
+    }
     return;
   }
   for (; d <= len; d += STEP_CM) {
     const t = len ? d / len : 0, x = lerp(ax, bx, t), y = lerp(ay, by, t);
-    for (const o of ACROSS) {
-      const j = (rnd() - 0.5) * 0.24;
-      drawLoop(c, (x + nx * (o + j)) * k, (y + ny * (o + j)) * k, k, hex, rnd);
+    for (let i = 0; i < PER_STEP; i++) {
+      const o = (rnd() * 2 - 1) * SPREAD, f = (rnd() - 0.5) * STEP_CM;   // 옆으로, 앞뒤로 조금씩 섞음
+      drawLoop(c, (x + nx * o + ny * f) * k, (y + ny * o - nx * f) * k, k, hex, rnd, LOOP_SZ);
     }
   }
   carry.set(st, d - len);
@@ -96,18 +101,18 @@ function stampBackSegment(c, k, st, idx) {
   const nx = len ? -(by - ay) / len : 0, ny = len ? (bx - ax) / len : 1;
   const ux = len ? (bx - ax) / len : 1, uy = len ? (by - ay) / len : 0;
   c.lineCap = 'round';
-  for (const o of ACROSS) {
-    const x1 = (ax + nx * o) * k, y1 = (ay + ny * o) * k, x2 = (bx + nx * o) * k, y2 = (by + ny * o) * k;
-    c.strokeStyle = shade(hex, -0.08); c.lineWidth = 0.46 * k;
-    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 + ux * 0.01, y2 + uy * 0.01); c.stroke();
-    c.strokeStyle = shade(hex, 0.22); c.lineWidth = 0.08 * k;            // 실 윗면 반짝
-    c.beginPath(); c.moveTo(x1 - nx * 0.08 * k, y1 - ny * 0.08 * k); c.lineTo(x2 - nx * 0.08 * k, y2 - ny * 0.08 * k); c.stroke();
-    c.strokeStyle = 'rgba(40, 28, 16, .28)'; c.lineWidth = Math.max(0.6, 0.05 * k);   // 땀 자국
-    const start = Math.ceil(((ax * ux + ay * uy) / 0.3)) * 0.3 - (ax * ux + ay * uy);   // 위치에 따라 고정된 간격
-    for (let d = start; d <= len; d += 0.3) {
-      const x = (ax + ux * d + nx * o) * k, y = (ay + uy * d + ny * o) * k;
-      c.beginPath(); c.moveTo(x - nx * 0.2 * k, y - ny * 0.2 * k); c.lineTo(x + nx * 0.2 * k, y + ny * 0.2 * k); c.stroke();
-    }
+  const x1 = ax * k, y1 = ay * k, x2 = bx * k, y2 = by * k, w = GUN_W * 0.78;   // 뒷면 실땀은 털보다 조금 가늚
+  c.strokeStyle = shade(hex, -0.08); c.lineWidth = w * k;
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 + ux * 0.01, y2 + uy * 0.01); c.stroke();
+  c.strokeStyle = shade(hex, 0.22); c.lineWidth = 0.1 * k;             // 실 윗면 반짝
+  const hl = w * 0.22 * k;
+  c.beginPath(); c.moveTo(x1 - nx * hl, y1 - ny * hl); c.lineTo(x2 - nx * hl, y2 - ny * hl); c.stroke();
+  c.strokeStyle = 'rgba(40, 28, 16, .28)'; c.lineWidth = Math.max(0.6, 0.05 * k);   // 땀 자국
+  const start = Math.ceil(((ax * ux + ay * uy) / 0.3)) * 0.3 - (ax * ux + ay * uy);   // 위치에 따라 고정된 간격
+  const half = w * 0.42 * k;
+  for (let d = start; d <= len; d += 0.3) {
+    const x = (ax + ux * d) * k, y = (ay + uy * d) * k;
+    c.beginPath(); c.moveTo(x - nx * half, y - ny * half); c.lineTo(x + nx * half, y + ny * half); c.stroke();
   }
 }
 function renderBack(cv, k, withDots = true) {

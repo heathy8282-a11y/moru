@@ -72,7 +72,9 @@ function softClamp(x, y) {
 }
 
 /* ===== 칸 기록: 건이 지나간 칸에 실 칸 번호를 남김 ===== */
-const GUN_R = 0.9;      // 건 한 줄이 덮는 반지름(cm)
+// 실 한 줄은 0.8cm지만 칸은 1cm라서, 칸 가운데가 줄에서 0.55cm 안이면 기록함
+// (칸 경계를 따라 쏴도 칸이 꼭 한 줄은 기록되게)
+const GUN_R = 0.55;     // 건 한 줄이 칸을 채우는 반지름(cm)
 function segDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
   const t = L ? clamp(((px - ax) * dx + (py - ay) * dy) / L, 0, 1) : 0;
