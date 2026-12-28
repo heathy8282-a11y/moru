@@ -14,13 +14,13 @@ function drawFabric(c, x, y, w, h, k) {
   c.restore();
 }
 
-// 털이 들어갈 수 있는 곳만 남김 (액자: 사각형, 거울: 30cm 원 전체. 가운데는 9단계에서 오림)
+// 털이 들어갈 수 있는 곳만 남김 (액자: 사각형, 거울: 지름 45cm 원. 가운데와 바깥은 9단계에서 오림)
 function clipArea(c, k, grow = 0.25) {
   const N = boardN();
   c.beginPath();
   if (isMirror()) {
     const cx = N / 2 * k;
-    c.arc(cx, cx, (outerR() + grow) * k, 0, TAU);
+    c.arc(cx, cx, (areaR() + grow) * k, 0, TAU);
   } else c.rect(-grow * k, -grow * k, (N + grow * 2) * k, (N + grow * 2) * k);
   c.clip();
 }

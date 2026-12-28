@@ -12,7 +12,7 @@ const STEP_NAMES = ['만들 것 고르기', '원단 걸기', '사진 넣기', '�
 
 function freshState() {
   return {
-    v: 2, step: 1, product: null,
+    v: 3, step: 1, product: null,
     hole: CONFIG.products.mirror.holeStart,   // 거울: 보일 거울(가운데 구멍) 지름(cm)
     slots: [],          // 실 색(YARN 번호 0~11), 최대 5개
     strokes: [],        // { s: 실 칸 번호, p: [x, y, x, y, ...] } 단위 cm
@@ -23,7 +23,8 @@ function freshState() {
     shave: null,        // 길이 조절: 칸마다 '1'이면 짧게 밀기, '0'이면 길게 남기기
     sketch: [],         // 4단계 펜 선: [x, y, x, y, ...] 단위 cm (실물에는 영향 없음)
     dots: [],           // 펀치니들 고리: [x, y, 실 번호, 묶음 번호]
-    cut: null           // 거울 가운데 구멍: 1도마다 가운데에서 잰 반지름(cm) 360개, 없으면 아직 안 오림
+    cut: null,          // 거울 가운데 구멍: 1도마다 가운데에서 잰 반지름(cm) 360개, 없으면 아직 안 오림
+    outer: null         // 거울 바깥 둘레: 같은 방식 360개, 없으면 아직 안 오림
   };
 }
 let state = freshState();
@@ -43,22 +44,25 @@ const holeLimits = () => {
   return { min: m.holeMin, max: Math.min(m.holeMax, m.glass - m.rim * 2) };
 };
 const holeR = () => clamp(state.hole, holeLimits().min, holeLimits().max) / 2;
-const outerR = () => product().glass / 2;
-function inArea(i, j) {                // 털을 쏠 수 있는 칸 (거울: 30cm 원 전체)
+const glassR = () => CONFIG.products.mirror.glass / 2;                                  // 거울 반지름 15cm
+const areaR = () => CONFIG.products.mirror.maxWidth / 2;                                // 털을 쏠 수 있는 원 = 바깥 둘레 최대
+const outerMinR = () => glassR() + CONFIG.products.mirror.edgeGap;                      // 바깥 둘레 최소 (거울 + 1cm)
+const fillR = () => glassR() + CONFIG.products.mirror.fillPad;                          // 꼭 채울 바깥 끝
+function inArea(i, j) {                // 털을 쏠 수 있는 칸 (거울: 지름 45cm 원 안)
   if (!isMirror()) return true;
-  return cellR(i, j) < outerR() + 0.3;   // 둘레에 걸친 칸도 대부분 원 안이면 쏨
+  return cellR(i, j) < areaR() + 0.3;   // 둘레에 걸친 칸도 대부분 원 안이면 쏨
 }
-function mustFill(i, j) {              // 꼭 채워야 하는 칸: 점선 바로 안쪽(손으로 오릴 폭)부터 바깥 둘레까지
+function mustFill(i, j) {              // 꼭 채워야 하는 칸: 점선 바로 안쪽(손으로 오릴 폭)부터 거울 바깥 1.5cm까지
   if (!isMirror()) return true;
   const r = cellR(i, j);
-  return r >= holeR() - product().wobble && r < outerR() - 0.5;
+  return r >= holeR() - product().wobble && r < fillR();
 }
 // 영역 밖으로 0.5cm 넘게 나간 점만 살짝 당김 (손으로 쏜 삐뚤거림은 그대로)
 function softClamp(x, y) {
   const N = boardN(), slack = 0.5;
   if (!isMirror()) return { x: clamp(x, -slack, N + slack), y: clamp(y, -slack, N + slack) };
   const c = N / 2, dx = x - c, dy = y - c, r = Math.hypot(dx, dy) || 0.001;
-  const r2 = Math.min(r, outerR() + slack);
+  const r2 = Math.min(r, areaR() + slack);
   return { x: c + dx / r * r2, y: c + dy / r * r2 };
 }
 
@@ -109,7 +113,10 @@ function loadDraft() {
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT) || 'null');
     if (!d || !CONFIG.products[d.product]) return null;
-    if (d.v !== 2 && !(d.v === 1 && d.product === 'frame')) return null;   // 예전 거울(20cm)은 작업판 크기가 달라 못 이어 함
+    if (d.v !== 3 && d.v !== 2 && !(d.v === 1 && d.product === 'frame')) return null;   // 예전 거울(20cm)은 작업판 크기가 달라 못 이어 함
+    // 30cm 원단 거울(v2)은 45cm 원단 가운데로 옮김: 좌표를 7.5cm씩 밀고, 칸으로 기록한 밑그림·길이 조절은 다시
+    const move = d.v === 2 && d.product === 'mirror' ? (CONFIG.products.mirror.board - 30) / 2 : 0;
+    const shift = a => move ? a.map(v => +(v + move).toFixed(2)) : a;
     const s = freshState();
     s.step = clamp(d.step | 0, 1, 10); s.product = d.product;
     const hl = holeLimits();
@@ -117,16 +124,20 @@ function loadDraft() {
     s.slots = (Array.isArray(d.slots) ? d.slots : []).filter(n => Number.isInteger(n) && YARN[n]).slice(0, CONFIG.maxColors);
     s.strokes = (Array.isArray(d.strokes) ? d.strokes : [])
       .filter(st => st && Number.isInteger(st.s) && st.s >= 0 && st.s < s.slots.length && Array.isArray(st.p) && st.p.every(Number.isFinite))
-      .map(st => ({ s: st.s, p: st.p }));
+      .map(st => ({ s: st.s, p: shift(st.p) }));
     const N = CONFIG.products[d.product].board;
-    s.guide = typeof d.guide === 'string' && d.guide.length === N * N && /^[a-l.]+$/.test(d.guide) ? d.guide : null;
+    s.guide = !move && typeof d.guide === 'string' && d.guide.length === N * N && /^[a-l.]+$/.test(d.guide) ? d.guide : null;
     s.guideColors = clamp(d.guideColors | 0 || 3, 1, CONFIG.maxColors);
     const ph = d.photo || {};
-    s.photo = { x: +ph.x || 0, y: +ph.y || 0, w: +ph.w || 0 };
-    s.shave = typeof d.shave === 'string' && d.shave.length === N * N && /^[01]+$/.test(d.shave) ? d.shave : null;
+    s.photo = { x: (+ph.x || 0) + move, y: (+ph.y || 0) + move, w: +ph.w || 0 };
+    s.shave = !move && typeof d.shave === 'string' && d.shave.length === N * N && /^[01]+$/.test(d.shave) ? d.shave : null;
     s.cut = Array.isArray(d.cut) && d.cut.length === 360 && d.cut.every(Number.isFinite) ? d.cut.map(r => clamp(r, holeLimits().min / 2, holeLimits().max / 2)) : null;
-    s.dots = (Array.isArray(d.dots) ? d.dots : []).filter(t => Array.isArray(t) && t.length === 4 && t.every(Number.isFinite) && YARN[t[2]]).slice(0, 600);
-    s.sketch = (Array.isArray(d.sketch) ? d.sketch : []).filter(t => Array.isArray(t) && t.length >= 4 && t.length % 2 === 0 && t.every(Number.isFinite)).slice(0, 300);
+    const outerOk = Array.isArray(d.outer) && d.outer.length === 360 && d.outer.every(Number.isFinite);
+    s.outer = !move && outerOk ? d.outer.map(r => clamp(r, outerMinR(), areaR())) : null;
+    s.dots = (Array.isArray(d.dots) ? d.dots : []).filter(t => Array.isArray(t) && t.length === 4 && t.every(Number.isFinite) && YARN[t[2]]).slice(0, 600)
+      .map(t => [t[0] + move, t[1] + move, t[2], t[3]]);
+    s.sketch = (Array.isArray(d.sketch) ? d.sketch : []).filter(t => Array.isArray(t) && t.length >= 4 && t.length % 2 === 0 && t.every(Number.isFinite)).slice(0, 300).map(shift);
+    if (move && s.step > 9) s.step = 9;   // 바깥 둘레를 아직 안 오렸으니 마감부터
     s.hasPhoto = !!d.hasPhoto; s.punch = s.dots.length > 0; s.room = clamp(d.room | 0, 0, 2);
     return s;
   } catch (e) { return null; }

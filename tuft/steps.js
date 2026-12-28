@@ -57,12 +57,12 @@ function drawBoard(opts = {}) {
   }
   if (isMirror()) {
     const cx = ox + B / 2, cy = oy + B / 2;
-    ctx.fillStyle = 'rgba(60, 45, 30, .08)';                 // 30cm 원 바깥은 쏘지 않는 곳
-    ctx.beginPath(); ctx.rect(ox, oy, B, B); ctx.arc(cx, cy, outerR() * k, 0, TAU, true); ctx.fill();
+    ctx.fillStyle = 'rgba(60, 45, 30, .08)';                 // 45cm 원 바깥은 쏘지 않는 곳
+    ctx.beginPath(); ctx.rect(ox, oy, B, B); ctx.arc(cx, cy, areaR() * k, 0, TAU, true); ctx.fill();
     ctx.fillStyle = 'rgba(120, 140, 150, .16)';              // 거울이 보일 자리
     ctx.beginPath(); ctx.arc(cx, cy, holeR() * k, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(70, 60, 50, .35)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(cx, cy, outerR() * k, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(70, 60, 50, .25)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, areaR() * k, 0, TAU); ctx.stroke();
     drawHoleMark();
   }
 }
@@ -72,6 +72,10 @@ function drawHoleMark(alpha = 1) {
   const { k, ox, oy, B } = geo, cx = ox + B / 2, cy = oy + B / 2, r = holeR() * k;
   ctx.save();
   ctx.globalAlpha = alpha;
+  ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255, 255, 255, .55)';        // 30cm 거울 자리 (얇은 실선)
+  ctx.beginPath(); ctx.arc(cx, cy, glassR() * k, 0, TAU); ctx.stroke();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(60, 50, 40, .55)';
+  ctx.beginPath(); ctx.arc(cx, cy, glassR() * k, 0, TAU); ctx.stroke();
   ctx.setLineDash([7, 6]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255, 255, 255, .8)';
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
   ctx.lineWidth = 1.8; ctx.strokeStyle = 'rgba(60, 50, 40, .85)';
@@ -83,7 +87,7 @@ function drawHoleMark(alpha = 1) {
   ctx.strokeText(t, cx, cy + 5); ctx.fillText(t, cx, cy + 5);
   ctx.restore();
 }
-const holeNote = () => isMirror() ? el('p', { class: 'small hole-note' }, '점선 안쪽은 거울이 보일 자리예요. 9단계에서 점선을 따라 오려 내요') : null;
+const holeNote = () => isMirror() ? el('p', { class: 'small hole-note' }, '점선 안쪽은 거울이 보일 자리예요. 실선은 30cm 거울이에요. 거울 바깥 모양은 9단계에서 자유롭게 오려요') : null;
 
 /* ===== 1. 만들 것 고르기 ===== */
 const chooseStep = {
@@ -99,7 +103,7 @@ const chooseStep = {
   pick(kind) {
     if (state.product !== kind) {
       const had = state.strokes.length || state.guide;
-      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.dots = []; state.punch = false; state.sketch = [];
+      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.outer = null; state.dots = []; state.punch = false; state.sketch = [];
       if (photoImg) fitPhoto(photoImg);
       if (had) setMsg('작업판 모양이 달라져서 쏜 털은 비웠어요');
     }
@@ -127,7 +131,7 @@ chooseStep.refresh = () => {
 function setHole(v, quiet = false) {
   const lim = holeLimits(), d = clamp(Math.round(v), lim.min, lim.max);
   if (d !== state.hole) { state.hole = d; state.cut = null; saveDraft(); if (!quiet) { tone(500 + d * 20, 500 + d * 20, 0.05, 0.1); buzz(5); } }
-  const r = d * 2;   // 미리보기: 1cm = 4칸, 거울 30cm = 반지름 60
+  const r = d * 1.5;   // 미리보기: 1cm = 3칸, 원단 45cm = 135칸
   $('holeGlass').setAttribute('r', r); $('holeLine').setAttribute('r', r);
   $('holeText').textContent = `${d}cm`;
   const range = $('holeRange'), out = $('holeOut');
@@ -355,7 +359,7 @@ const gunStep = (() => {
     openSheet(adding ? `${slot + 1}번째 실 고르기` : `${slot + 1}번 실 바꾸기`, ...kids);
   }
   function undo() {
-    state.strokes.pop(); state.shave = null; state.cut = null; yarnDirty = backDirty = true; saveDraft();
+    state.strokes.pop(); state.shave = null; state.cut = null; state.outer = null; yarnDirty = backDirty = true; saveDraft();
     tone(500, 300, 0.1, 0.12); show('마지막 줄을 뺐어요');
   }
   function emptyNeeded() {
@@ -370,7 +374,7 @@ const gunStep = (() => {
     const empty = emptyNeeded();
     if (empty.length && isMirror()) {
       blinkCells = empty; blink = 2.2; buzz([20, 60, 20]); tone(300, 240, 0.2, 0.15, 'triangle');
-      show(`점선 바로 안쪽부터 바깥 둘레까지는 다 채워야 오린 가장자리에도 털이 있어요. 빈 곳 ${empty.length}칸이 깜빡여요`);
+      show(`점선 바로 안쪽부터 거울 바깥 ${product().fillPad}cm까지는 다 채워야 오린 가장자리에도 털이 있어요. 빈 곳 ${empty.length}칸이 깜빡여요`);
       return;
     }
     if (empty.length && !warned) {
@@ -409,7 +413,7 @@ const gunStep = (() => {
     leave() { gunSound.stop(); saveDraft(); },
     down(e, p) {
       if (live || phase !== 'shoot' || flipT >= 0) return;
-      live = { s: cur, p: [] }; state.strokes.push(live); state.shave = null; state.cut = null;   // 털이 바뀌면 길이 조절은 다시
+      live = { s: cur, p: [] }; state.strokes.push(live); state.shave = null; state.cut = null; state.outer = null;   // 털이 바뀌면 길이 조절과 오리기는 다시
       gunPos = p; last = p; lastT = performance.now();
       gunSound.start(); buzz(20);
       addPoint(toCm(p));

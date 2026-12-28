@@ -1,20 +1,25 @@
 'use strict';
 /* ===== 완성품 그림, 벽에 걸어 보기, 작업 지시서 ===== */
 
-// 최종 칸: 거울은 가운데 오려 낸 구멍 안쪽 털을 뺌 (바깥은 30cm 원)
+// 최종 칸: 거울은 가운데 구멍 안과 바깥 둘레 밖 털을 뺌. edge = 구멍, outer = 바깥 둘레
 function finalShape() {
   const g = computeGrid(), cut = new Uint8Array(g.length);
-  if (!isMirror()) return { grid: g, cut, count: 0, edge: null };
-  const N = boardN(), edge = holeEdge(), out = g.slice();
+  if (!isMirror()) return { grid: g, cut, count: 0, edge: null, outer: null };
+  const N = boardN(), edge = holeEdge(), outer = outerEdge(g), out = g.slice();
   let count = 0;
   for (let n = 0; n < g.length; n++) {
     if (g[n] < 0) continue;
-    if (insideHole(n % N + 0.5, Math.floor(n / N) + 0.5, edge)) { out[n] = -1; cut[n] = 1; count++; }
+    const x = n % N + 0.5, y = Math.floor(n / N) + 0.5;
+    if (insideHole(x, y, edge) || outsideOuter(x, y, outer.map(r => r + 0.35))) { out[n] = -1; cut[n] = 1; count++; }
   }
-  return { grid: out, cut, count, edge };
+  return { grid: out, cut, count, edge, outer };
 }
-// 구멍으로 잘려 나가지 않고 남는 펀치니들 고리
-const keptDots = () => isMirror() ? state.dots.filter(d => !insideHole(d[0], d[1])) : state.dots;
+// 잘려 나가지 않고 남는 펀치니들 고리
+function keptDots() {
+  if (!isMirror()) return state.dots;
+  const outer = outerEdge();
+  return state.dots.filter(d => !insideHole(d[0], d[1]) && !outsideOuter(d[0], d[1], outer));
+}
 
 // 완성품 앞모습. 돌려주는 캔버스 한 변 = px
 function renderProduct(px, opts = {}) {
@@ -22,7 +27,7 @@ function renderProduct(px, opts = {}) {
   cv.width = cv.height = px;
   const c = cv.getContext('2d');
   if (isMirror()) {
-    const k = px / N, { edge } = finalShape(), grid = computeGrid();
+    const k = px / N, grid = computeGrid(), edge = holeEdge(), outer = outerEdge(grid);
     const yarn = document.createElement('canvas'); yarn.width = yarn.height = px;
     const yc = yarn.getContext('2d');
     yc.fillStyle = '#e9e0cc';                   // 털 사이로 보이는 받침
@@ -33,12 +38,16 @@ function renderProduct(px, opts = {}) {
     for (let n = 0; n < grid.length; n++) if (grid[n] >= 0) {
       mc.beginPath(); mc.arc((n % N + 0.5) * k, (Math.floor(n / N) + 0.5) * k, 0.78 * k, 0, TAU); mc.fill();
     }
-    mc.globalCompositeOperation = 'destination-in'; mc.fillStyle = '#000';   // 바깥은 30cm 원에 맞춰 정리
-    mc.beginPath(); mc.arc(px / 2, px / 2, outerR() * k, 0, TAU); mc.fill();
+    mc.globalCompositeOperation = 'destination-in'; mc.fillStyle = '#000';   // 바깥 둘레 오린 선 안쪽만
+    edgePath(mc, outer, k); mc.fill();
     mc.globalCompositeOperation = 'destination-out';                          // 가운데 오린 구멍
     edgePath(mc, edge, k); mc.fill();
     yc.globalCompositeOperation = 'destination-in'; yc.drawImage(mask, 0, 0);
-    if (opts.glass !== false) drawGlass(c, px / 2, px / 2, outerR() * k);    // 터프팅 아래 30cm 거울
+    if (opts.board !== false) {                                               // 같은 모양으로 자른 받침판
+      c.fillStyle = '#d8bf96'; edgePath(c, outer, k); c.fill();
+      c.strokeStyle = '#b89668'; c.lineWidth = Math.max(1, k * 0.15); c.stroke();
+    }
+    if (opts.glass !== false) drawGlass(c, px / 2, px / 2, glassR() * k);    // 받침판 위 30cm 거울
     c.drawImage(yarn, 0, 0);
   } else {
     const wood = 2.2, k = px / (N + wood * 2), o = wood * k, inner = N * k;
@@ -126,9 +135,9 @@ function drawRoom(c, w, h, room, art) {
     c.fillStyle = '#f3d79a'; c.beginPath(); c.moveTo(w - 26 * cm, floorY - 62 * cm); c.lineTo(w - 8 * cm, floorY - 62 * cm); c.lineTo(w - 12 * cm, floorY - 78 * cm); c.lineTo(w - 22 * cm, floorY - 78 * cm); c.fill();
     artY = floorY - 105 * cm - 55 * cm;
   }
-  // 작품: 실제 크기대로 (거울은 지름 30cm, 액자는 34cm)
-  const real = isMirror() ? product().glass : 34.4;
-  const drawn = (isMirror() ? boardN() : 34.4) * cm;   // 거울 그림은 작업판 30cm 전체
+  // 작품: 실제 크기대로 (거울은 가장 넓은 폭, 액자는 34cm)
+  const real = isMirror() ? outerSize().width : 34.4;
+  const drawn = (isMirror() ? boardN() : 34.4) * cm;   // 거울 그림은 작업판 45cm 전체
   const cx = w / 2, cy = Math.max(real * cm * 0.6 + 20, artY);
   c.strokeStyle = 'rgba(90, 70, 50, .55)'; c.lineWidth = 1.5;
   c.beginPath(); c.moveTo(cx - real * cm * 0.22, cy - real * cm * 0.38); c.lineTo(cx, cy - real * cm * 0.62); c.lineTo(cx + real * cm * 0.22, cy - real * cm * 0.38); c.stroke();
@@ -142,8 +151,9 @@ function drawRoom(c, w, h, room, art) {
 /* ===== 작업 지시서: 이미지 한 장 ===== */
 function workOrder() {
   const W = 1080, N = boardN(), cs = Math.floor(860 / N), gw = cs * N;
-  const { grid, cut, count, edge } = finalShape();
-  const H = 260 + gw + 176 + state.slots.length * 54 + 330 + 260;
+  const { grid, cut, count, edge, outer } = finalShape();
+  const tplH = isMirror() ? gw + 300 : 0;                   // 받침판 본
+  const H = 290 + gw + 210 + state.slots.length * 54 + 330 + 260 + tplH;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   const font = (s, b = 400) => `${b} ${s}px "Noto Sans KR", system-ui, sans-serif`;
@@ -153,14 +163,18 @@ function workOrder() {
   const d = new Date();
   c.fillText(`이불속공방 · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, 60, 126);
   c.fillStyle = '#2e2924'; c.font = font(28, 700);
-  const hs = isMirror() ? holeSize(edge) : null;
-  const size = isMirror() ? `거울 지름 ${product().glass}cm · 오려 낸 구멍 지름 약 ${hs.avg}cm` : `${product().size}cm 정사각 · 소나무색 원목 액자`;
+  const hs = isMirror() ? holeSize(edge) : null, os = isMirror() ? outerSize(outer) : null;
+  const size = isMirror() ? `거울 지름 ${product().glass}cm · 가장 넓은 폭 ${os.width}cm · 구멍 지름 약 ${hs.avg}cm` : `${product().size}cm 정사각 · 소나무색 원목 액자`;
   c.fillText(`${product().name}`, 60, 180);
   c.font = font(24); c.fillText(size, 60, 216);
-  if (hs) { c.font = font(21); c.fillStyle = '#6b6055'; c.fillText(`넓은 곳 ${hs.max}cm · 좁은 곳 ${hs.min}cm · 처음 고른 크기 ${state.hole}cm (${state.cut ? '손님이 손으로 오린 모양' : '아직 안 오림: 점선 원 그대로'})`, 60, 244); }
+  if (hs) {
+    c.font = font(21); c.fillStyle = '#6b6055';
+    c.fillText(`바깥: 가로 ${os.w}cm · 세로 ${os.h}cm (${state.outer ? '손님이 오린 모양' : '아직 안 오림: 털 모양 그대로'})`, 60, 248);
+    c.fillText(`구멍: 넓은 곳 ${hs.max}cm · 좁은 곳 ${hs.min}cm · 처음 고른 크기 ${state.hole}cm (${state.cut ? '손님이 손으로 오린 모양' : '아직 안 오림: 점선 원 그대로'})`, 60, 278);
+  }
 
   // 색 영역 그림 (1칸 = 1cm, 굵은 선 = 5cm)
-  const gx = (W - gw) / 2, gy = 266;
+  const gx = (W - gw) / 2, gy = 300;
   c.fillStyle = '#f3eee4'; c.fillRect(gx, gy, gw, gw);
   for (let n = 0; n < grid.length; n++) {
     const i = n % N, j = Math.floor(n / N);
@@ -190,8 +204,10 @@ function workOrder() {
   }
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   if (isMirror()) {
-    c.strokeStyle = '#2e2924'; c.lineWidth = 3;                       // 거울 30cm = 바깥 둘레
-    c.beginPath(); c.arc(gx + gw / 2, gy + gw / 2, outerR() * cs, 0, TAU); c.stroke();
+    c.strokeStyle = '#2e2924'; c.lineWidth = 2;                       // 거울 30cm
+    c.beginPath(); c.arc(gx + gw / 2, gy + gw / 2, glassR() * cs, 0, TAU); c.stroke();
+    c.strokeStyle = '#2f5fb3'; c.lineWidth = 4;                       // 오려 낼 바깥 둘레
+    edgePath(c, outer, cs, gx, gy); c.stroke();
     c.strokeStyle = 'rgba(46, 41, 36, .55)'; c.lineWidth = 2; c.setLineDash([10, 8]);   // 처음 고른 점선
     c.beginPath(); c.arc(gx + gw / 2, gy + gw / 2, holeR() * cs, 0, TAU); c.stroke();
     c.setLineDash([]);
@@ -211,10 +227,11 @@ function workOrder() {
   }
   let y = gy + gw + 44;
   c.font = font(22); c.fillStyle = '#6b6055';
-  c.fillText(isMirror() ? '1칸 = 1cm · 굵은 선 5cm · 검은 원: 거울 30cm(바깥 둘레) · 점선: 고른 크기 · 빨간 선: 오려 낼 구멍' : '1칸 = 1cm · 굵은 선 5cm · 빈 칸은 원단 그대로', 60, y);
+  c.fillText(isMirror() ? '1칸 = 1cm · 굵은 선 5cm · 파란 선: 오려 낼 바깥 둘레 · 빨간 선: 오려 낼 구멍' : '1칸 = 1cm · 굵은 선 5cm · 빈 칸은 원단 그대로', 60, y);
+  if (isMirror()) { y += 32; c.fillText('검은 원: 거울 30cm 자리 · 점선: 처음 고른 구멍 크기', 60, y); }
   if (hasShave()) { y += 32; c.fillText('빗금 칸: 바리깡으로 짧게 밀기 · 나머지: 길게 남기고 가위로 끝만 다듬기', 60, y); }
   if (state.dots.length) { y += 32; c.fillText('흰 테두리 동그라미: 펀치니들 고리 (털 위에 봉긋하게)', 60, y); }
-  if (count) { y += 32; c.fillText(`옅은 빨강 칸 ${count}개: 구멍 안이라 오려 내는 곳`, 60, y); }
+  if (count) { y += 32; c.fillText(`옅은 빨강 칸 ${count}개: 구멍 안이나 바깥 둘레 밖이라 잘라 내는 곳`, 60, y); }
 
   // 실 색 범례
   y += 40; c.font = font(28, 700); c.fillStyle = '#2e2924'; c.fillText('실 색', 60, y);
@@ -235,10 +252,19 @@ function workOrder() {
     punchNote(),
     '화면 그림은 앞면 기준. 뒷면에서 쏠 때는 좌우를 뒤집어 쏘기',
     lengthNote(grid),
-    isMirror() ? '마감: 가운데를 빨간 선대로 오려 내고 바깥은 30cm 원으로 정리, 30cm 거울 위에 붙이기, 벽걸이 고리' : '마감: 액자에 끼우고 뒤판 닫기, 벽걸이 고리',
+    isMirror() ? '마감: 구멍(빨간 선) → 바깥 둘레(파란 선) 순서로 오리기' : '마감: 액자에 끼우고 뒤판 닫기, 벽걸이 고리',
+    isMirror() ? '받침판을 아래 본대로 자르고 거울을 놓은 뒤 터프팅 붙이기, 벽걸이 고리' : null,
     '손님이 쏜 삐뚤거림을 살려서 만들기'
   ];
-  for (const t of notes) { y += 38; c.fillText('· ' + t, 60, y); }
+  for (const t of notes) if (t) { y += 38; c.fillText('· ' + t, 60, y); }
+
+  // 받침판 본: 1칸 = 1cm 모눈 위에 바깥 둘레 모양 (실제 크기 비율 그대로)
+  if (isMirror()) {
+    y += 70; c.font = font(28, 700); c.fillStyle = '#2e2924'; c.fillText('받침판 본', 60, y);
+    c.font = font(21); c.fillStyle = '#6b6055';
+    c.fillText(`1칸 = 1cm · 실제 크기 비율 그대로 · 가장 넓은 폭 ${os.width}cm · 가로 ${os.w}cm · 세로 ${os.h}cm`, 60, y + 34);
+    y = drawTemplate(c, gx, y + 60, cs, gw, outer, os, font);
+  }
 
   // 손님 사진과 완성 모습
   y += 30;
@@ -253,6 +279,54 @@ function workOrder() {
   return cv;
 }
 
+// 받침판 본 그리기. 돌려주는 값 = 그림 아래 y
+function drawTemplate(c, gx, gy, cs, gw, outer, os, font) {
+  const N = boardN(), m = N / 2, cx = gx + gw / 2, cy = gy + gw / 2;
+  c.fillStyle = '#fbf8f1'; c.fillRect(gx, gy, gw, gw);
+  c.lineWidth = 1;
+  for (let t = 0; t <= N; t++) {
+    c.strokeStyle = t % 5 ? 'rgba(0, 0, 0, .07)' : 'rgba(0, 0, 0, .25)';
+    c.beginPath(); c.moveTo(gx + t * cs, gy); c.lineTo(gx + t * cs, gy + gw); c.moveTo(gx, gy + t * cs); c.lineTo(gx + gw, gy + t * cs); c.stroke();
+  }
+  c.fillStyle = 'rgba(216, 191, 150, .45)'; edgePath(c, outer, cs, gx, gy); c.fill();
+  c.strokeStyle = '#2e2924'; c.lineWidth = 4; c.stroke();
+  c.setLineDash([10, 8]); c.strokeStyle = 'rgba(46, 41, 36, .6)'; c.lineWidth = 2;   // 거울 놓을 자리
+  c.beginPath(); c.arc(cx, cy, glassR() * cs, 0, TAU); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = 'rgba(46, 41, 36, .6)'; c.lineWidth = 2;                         // 가운데 십자
+  c.beginPath(); c.moveTo(cx - 14, cy); c.lineTo(cx + 14, cy); c.moveTo(cx, cy - 14); c.lineTo(cx, cy + 14); c.stroke();
+  c.font = font(20); c.fillStyle = '#6b6055'; c.textAlign = 'center';
+  c.fillText(`거울 ${product().glass}cm 놓을 자리`, cx, cy - glassR() * cs + 30);
+  // 가장 넓은 폭 치수선
+  const ux = Math.cos(os.angle), uy = Math.sin(os.angle), nx = -uy, ny = ux;
+  const a = { x: cx + ux * os.lo * cs, y: cy + uy * os.lo * cs }, b = { x: cx + ux * os.hi * cs, y: cy + uy * os.hi * cs };
+  c.strokeStyle = '#c8402f'; c.lineWidth = 2; c.setLineDash([6, 5]);
+  for (const p of [a, b]) { c.beginPath(); c.moveTo(p.x - nx * 60, p.y - ny * 60); c.lineTo(p.x + nx * 60, p.y + ny * 60); c.stroke(); }
+  c.setLineDash([]); c.lineWidth = 3;
+  c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+  for (const [p, s] of [[a, 1], [b, -1]]) {
+    c.beginPath(); c.moveTo(p.x, p.y);
+    c.lineTo(p.x + (ux * 16 + nx * 8) * s, p.y + (uy * 16 + ny * 8) * s);
+    c.lineTo(p.x + (ux * 16 - nx * 8) * s, p.y + (uy * 16 - ny * 8) * s); c.closePath(); c.fillStyle = '#c8402f'; c.fill();
+  }
+  const label = `가장 넓은 폭 ${os.width}cm`, lx = cx + ux * (os.lo + os.hi) / 2 * cs + nx * 40, ly = cy + uy * (os.lo + os.hi) / 2 * cs + ny * 40;
+  c.font = font(24, 700); const tw = c.measureText(label).width;
+  c.fillStyle = 'rgba(255, 253, 248, .92)'; c.fillRect(lx - tw / 2 - 8, ly - 22, tw + 16, 32);
+  c.fillStyle = '#c8402f'; c.fillText(label, lx, ly + 2);
+  c.textAlign = 'left';
+  // 5cm 눈금자
+  const rx = gx + 16, ry = gy + gw - 22;
+  c.strokeStyle = '#2e2924'; c.lineWidth = 3;
+  c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx + 5 * cs, ry); c.stroke();
+  c.lineWidth = 2;
+  for (let t = 0; t <= 5; t++) { c.beginPath(); c.moveTo(rx + t * cs, ry); c.lineTo(rx + t * cs, ry - (t % 5 ? 8 : 14)); c.stroke(); }
+  c.font = font(18, 700); c.fillStyle = '#2e2924'; c.fillText('5cm', rx + 5 * cs + 8, ry + 6);
+  let y = gy + gw + 34;
+  c.font = font(21); c.fillStyle = '#6b6055';
+  c.fillText('굵은 선대로 받침판을 자르고, 점선 원 안에 거울을 놓아요.', 60, y);
+  y += 30; c.fillText('크게 인쇄할 때는 5cm 눈금자가 실제 5cm가 되게 맞춰 주세요.', 60, y);
+  return y;
+}
+
 function lengthNote(grid) {
   let long = 0, short = 0;
   for (let n = 0; n < grid.length; n++) if (grid[n] >= 0) { if (state.shave && state.shave[n] === '1') short++; else long++; }
@@ -262,7 +336,7 @@ function lengthNote(grid) {
 
 function punchNote() {
   const dots = keptDots();
-  if (!dots.length) return state.dots.length ? '펀치니들: 찍은 고리가 모두 구멍 안이라 잘려 나감' : '펀치니들: 없음';
+  if (!dots.length) return state.dots.length ? '펀치니들: 찍은 고리가 모두 잘라 내는 곳(구멍 안이나 바깥 둘레 밖)이라 없음' : '펀치니들: 없음';
   const used = [...new Set(dots.map(d => d[2]))].map(i => `실 ${YARN[i].no} ${YARN[i].name}`);
   return `펀치니들: 고리 ${dots.length}개 · ${used.join(', ')}`;
 }
