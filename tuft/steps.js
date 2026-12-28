@@ -19,7 +19,7 @@ const toCm = p => ({ x: (p.x - geo.ox) / geo.k, y: (p.y - geo.oy) / geo.k });
 function yarnLayer() {
   const px = Math.ceil(geo.B * dpr);
   if (yarnCv.width !== px) { yarnCv.width = yarnCv.height = px; yarnDirty = true; }
-  if (yarnDirty) { renderYarn(yarnCv, geo.k * dpr); yarnDirty = false; }
+  if (yarnDirty) { renderYarn(yarnCv, geo.k * dpr); drawDots(yarnCv.getContext('2d'), geo.k * dpr); yarnDirty = false; }
   return yarnCv;
 }
 
@@ -71,7 +71,7 @@ const chooseStep = {
   pick(kind) {
     if (state.product !== kind) {
       const had = state.strokes.length || state.guide;
-      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null;
+      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.dots = []; state.punch = false;
       if (photoImg) fitPhoto(photoImg);
       if (had) setMsg('작업판 크기가 달라져서 쏜 털은 비웠어요');
     }
@@ -451,7 +451,7 @@ const steps = [
   photoStep,
   placeholder('비친 모양을 따라 펜으로 선을 그어요. 지금은 사진의 색 덩어리가 밑그림이 돼요'),
   gunStep,
-  placeholder('펀치니들은 털 위에 작고 봉긋한 고리를 더해 입체적인 포인트를 주는 단계예요. 눈, 하트, 작은 글씨처럼 도드라지게 하고 싶은 곳에 써 보세요.', { button: '건너뛰기', onSkip: () => { state.punch = false; } }),
+  punchStep,
   placeholder('원단을 뒤집어 뒷면에 붓으로 본드를 발라요'),
   lengthStep,
   {   // 9. 거울은 오려 내기, 액자는 끼우기

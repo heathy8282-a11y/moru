@@ -99,6 +99,11 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .spool.add .ball { background: var(--paper); border-style: dashed; box-shadow: none; }
 .palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 8px 0; }
 .swatch:disabled { opacity: .3; }
+.swatch[aria-pressed="true"] { border-color: var(--dark); background: var(--card); }
+.chip .dot {
+  display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -4px;
+  border-radius: 50%; background: var(--yarn); border: 1px solid rgba(0, 0, 0, .2);
+}
 
 .bill { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 4px; font-size: 14px; }
 .bill dt, .bill dd { margin: 0; }

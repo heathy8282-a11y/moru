@@ -142,7 +142,7 @@ function drawRoom(c, w, h, room, art) {
 function workOrder() {
   const W = 1080, N = boardN(), cs = Math.floor(860 / N), gw = cs * N;
   const { grid, cut, count, edge } = finalShape();
-  const H = 260 + gw + 112 + state.slots.length * 54 + 330 + 260;
+  const H = 260 + gw + 144 + state.slots.length * 54 + 330 + 260;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   const font = (s, b = 400) => `${b} ${s}px "Noto Sans KR", system-ui, sans-serif`;
@@ -194,10 +194,20 @@ function workOrder() {
     c.strokeStyle = '#c8402f'; c.lineWidth = 4;
     edgePath(c, edge, cs, gx, gy); c.stroke();
   }
+  if (state.dots.length) {        // 펀치니들 고리: 실 색 동그라미 + 흰 테두리
+    c.save(); c.beginPath(); c.rect(gx, gy, gw, gw); c.clip();
+    for (const d of state.dots) {
+      c.fillStyle = YARN[d[2]].hex; c.strokeStyle = '#fff'; c.lineWidth = 2;
+      c.beginPath(); c.arc(gx + d[0] * cs, gy + d[1] * cs, cs * 0.32, 0, TAU); c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 1; c.stroke();
+    }
+    c.restore();
+  }
   let y = gy + gw + 44;
   c.font = font(22); c.fillStyle = '#6b6055';
   c.fillText(isMirror() ? '1칸 = 1cm · 굵은 선 5cm · 점선: 거울 자리 · 빨간 선: 오려 낼 바깥선' : '1칸 = 1cm · 굵은 선 5cm · 빈 칸은 원단 그대로', 60, y);
   if (hasShave()) { y += 32; c.fillText('빗금 칸: 바리깡으로 짧게 밀기 · 나머지: 길게 남기고 가위로 끝만 다듬기', 60, y); }
+  if (state.dots.length) { y += 32; c.fillText('흰 테두리 동그라미: 펀치니들 고리 (털 위에 봉긋하게)', 60, y); }
   if (count) { y += 32; c.fillText(`옅은 빨강 칸 ${count}개: 바깥선 밖이라 잘라 낸 곳`, 60, y); }
 
   // 실 색 범례
@@ -216,7 +226,7 @@ function workOrder() {
   y += 64; c.font = font(28, 700); c.fillText('작업 메모', 60, y);
   c.font = font(24);
   const notes = [
-    `펀치니들: ${state.punch ? '있음' : '없음'}`,
+    punchNote(),
     lengthNote(grid),
     isMirror() ? '마감: 오린 뒤 받침판에 붙이고 가운데 거울 끼우기, 벽걸이 고리' : '마감: 액자에 끼우고 뒤판 닫기, 벽걸이 고리',
     '손님이 쏜 삐뚤거림을 살려서 만들기'
@@ -241,4 +251,10 @@ function lengthNote(grid) {
   for (let n = 0; n < grid.length; n++) if (grid[n] >= 0) { if (state.shave && state.shave[n] === '1') short++; else long++; }
   if (!short) return '길이 조절: 모두 길게 남기기 (가위로 끝만 다듬기)';
   return `길이 조절: 길게 남기기 약 ${long}cm² · 짧게 밀기 약 ${short}cm² (빗금 칸)`;
+}
+
+function punchNote() {
+  if (!state.dots.length) return '펀치니들: 없음';
+  const used = [...new Set(state.dots.map(d => d[2]))].map(i => `실 ${YARN[i].no} ${YARN[i].name}`);
+  return `펀치니들: 고리 ${state.dots.length}개 · ${used.join(', ')}`;
 }

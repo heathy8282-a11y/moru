@@ -104,7 +104,7 @@ function renderPile(cv, k, live = null) {
   const shave = live || state.shave;
   const c = cv.getContext('2d');
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
-  if (!shave || !shave.includes('1')) { renderYarn(cv, k); return; }
+  if (!shave || !shave.includes('1')) { renderYarn(cv, k); drawDots(c, k); return; }
   const N = boardN(), px = cv.width, L = pileLayers(px, k);
   const mask = document.createElement('canvas'); mask.width = mask.height = px;
   const mc = mask.getContext('2d'); mc.fillStyle = '#000';
@@ -128,4 +128,24 @@ function renderPile(cv, k, live = null) {
   c.drawImage(longPart, 0, 0);
   c.restore();
   c.drawImage(longPart, 0, 0);
+  drawDots(c, k);
+}
+
+/* ===== 펀치니들 고리: 털 위에 봉긋하게 올라온 작은 고리 ===== */
+// state.dots: [x(cm), y(cm), 실 번호(0~11), 묶음 번호]
+function drawPunchLoop(c, x, y, k, hex, grow = 1) {
+  const r = 0.3 * k * grow;
+  c.fillStyle = 'rgba(30, 20, 10, .35)';
+  c.beginPath(); c.ellipse(x + 0.06 * k, y + 0.12 * k, r * 1.05, r * 0.9, 0, 0, TAU); c.fill();
+  const g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, shade(hex, 0.35)); g.addColorStop(0.6, hex); g.addColorStop(1, shade(hex, -0.3));
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  c.strokeStyle = shade(hex, -0.4); c.lineWidth = Math.max(0.8, 0.05 * k);
+  c.beginPath(); c.arc(x, y + r * 0.1, r * 0.45, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+}
+function drawDots(c, k, ox = 0, oy = 0) {
+  if (!state.dots || !state.dots.length) return;
+  c.save(); c.translate(ox, oy); clipArea(c, k, 0.4);
+  for (const d of state.dots) drawPunchLoop(c, d[0] * k, d[1] * k, k, YARN[d[2]].hex);
+  c.restore();
 }
