@@ -494,7 +494,7 @@ const gunStep = (() => {
     pp.push(x, y);
     const idx = Math.max(0, pp.length / 2 - 2), fresh = claimLive(own, live, idx);
     if (isPull(live)) { pullCells(c, k, fresh); return true; }
-    stampBackFresh(c, k, live, idx, fresh);
+    stampBackLive(c, k, live, idx, before, ownMap());
     yarnDirty = true;   // 앞면 털은 뒤집을 때 다시 그림
     // 손가락이 지나간 길(직전 점 → 지금 점) 가운데가 쏘기 전부터 실이 있던 곳이면 겹친 것
     const M = boardN() * SUB, px = pp[pp.length - 4] ?? x, py = pp[pp.length - 3] ?? y;
@@ -566,7 +566,7 @@ const gunStep = (() => {
   // job: { g, s, cells(Set), rows, row, d, speed }. 손을 떼면 그 자리에서 멈추고, 같은 곳을 누르면 이어서
   function pauseFill() {
     if (holding) { holding = false; gunSound.stop(); }
-    if (live && job) { if (live.p.length < 4) state.strokes.pop(); live = null; }
+    if (live && job) { if (live.p.length < 4) state.strokes.pop(); live = null; backDirty = true; }
     gunPos = null;
   }
   function startFill(cm) {
@@ -652,6 +652,7 @@ const gunStep = (() => {
       }
       if (live.p.length < 2) state.strokes.pop();
       live = null; gunPos = null; gunSound.stop(); saveDraft(); show();
+      backDirty = true;   // 줄 끝 둥근 부분까지 차지한 칸대로 뒷면을 한 번 다시 그림
     },
     cancel() {   // 두 번째 손가락이 닿음: 방금 쏜 한 줄은 없던 일로 (채우기는 멈추기만)
       if (holding) { pauseFill(); return; }

@@ -167,15 +167,23 @@ function renderBack(cv, k, withDots = true) {
   for (const d of state.dots || []) drawBackDot(c, d[0] * k, d[1] * k, k, YARN[d[2]].hex);
   c.restore();
 }
-// 쏘는 중 뒷면: 이번에 새로 차지한 0.25cm 칸에만 실땀을 그림 (이미 실이 있는 곳은 그대로)
-function stampBackFresh(c, k, st, idx, fresh) {
-  if (!fresh.length) return;
-  const M = boardN() * SUB, q = k / SUB;
+// 쏘는 중 뒷면: 이 획이 차지한 칸(쏘기 전엔 비어 있던 칸) 안에만 실땀을 그림. 이미 실이 있던 곳은 그대로
+// (넓게 쏘기는 건보다 앞쪽 칸을 먼저 차지하므로, 새로 차지한 칸만이 아니라 이 구간 둘레의 내 칸 전체를 틀로 씀)
+function stampBackLive(c, k, st, idx, before, own) {
+  const M = boardN() * SUB, q = k / SUB, p = st.p, R = strokeW(st) / 2 + 0.3;
+  const ax = p[idx * 2], ay = p[idx * 2 + 1], bx = p[idx * 2 + 2] ?? ax, by = p[idx * 2 + 3] ?? ay;
+  const u0 = Math.max(0, Math.floor((Math.min(ax, bx) - R) * SUB)), u1 = Math.min(M - 1, Math.floor((Math.max(ax, bx) + R) * SUB));
+  const v0 = Math.max(0, Math.floor((Math.min(ay, by) - R) * SUB)), v1 = Math.min(M - 1, Math.floor((Math.max(ay, by) + R) * SUB));
+  const mine = n => own[n] === st.s && (!before || before[n] === -1);
   c.save(); clipArea(c, k);
   c.beginPath();
-  for (let i = 0; i < fresh.length; i += 2) { const n = fresh[i], u = n % M, v = (n - u) / M; c.rect(u * q - 0.3, v * q - 0.3, q + 0.6, q + 0.6); }
-  c.clip();
-  stampBackSegment(c, k, st, idx);
+  let any = false;
+  for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
+    if (!mine(v * M + u)) continue;
+    let e = u; while (e + 1 <= u1 && mine(v * M + e + 1)) e++;
+    c.rect(u * q - 0.4, v * q - 0.4, (e - u + 1) * q + 0.8, q + 0.8); u = e; any = true;
+  }
+  if (any) { c.clip(); stampBackSegment(c, k, st, idx); }
   c.restore();
 }
 // 실 뽑기: 비운 칸을 뒷면 그림에서 지움
