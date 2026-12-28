@@ -391,19 +391,6 @@ const gunStep = (() => {
 })();
 
 /* ===== 9. 마감 (자리만) ===== */
-const finishStep = {
-  enter() {
-    setMsg(`${product().size}cm 소나무색 액자에 끼우고 뒤판을 닫아요`);
-    setExtra(el('p', { class: 'soon' }, '끼우기 손동작은 준비 중이라 빨리 넘길 수 있어요'));
-    setActions([{ label: '빨리 넘기기', on: () => { clickSound(); chime([659, 784, 1047]); go(10); } }]);
-    this.art = renderProduct(Math.ceil(geo.B * dpr));
-  },
-  draw() {
-    ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);
-    if (this.art) ctx.drawImage(this.art, geo.ox, geo.oy, geo.B, geo.B);
-  }
-};
-
 /* ===== 10. 완성·주문 ===== */
 const doneStep = {
   enter() { this.render(); this.panel(); },
@@ -445,13 +432,13 @@ const steps = [
   glueStep,
   lengthStep,
   {   // 9. 거울은 오려 내기, 액자는 끼우기
-    enter() { (isMirror() ? cutStep : finishStep).enter(); },
-    leave() { const s = isMirror() ? cutStep : finishStep; if (s.leave) s.leave(); },
-    resize() { if (isMirror()) cutStep.resize(); else finishStep.art = renderProduct(Math.ceil(geo.B * dpr)); },
-    down(e, p) { if (isMirror()) cutStep.down(e, p); },
-    move(e, p) { if (isMirror()) cutStep.move(e, p); },
-    up(e, p) { if (isMirror()) cutStep.up(e, p); },
-    draw(dt) { (isMirror() ? cutStep : finishStep).draw(dt); }
+    enter() { (isMirror() ? cutStep : frameStep).enter(); },
+    leave() { const s = isMirror() ? cutStep : frameStep; if (s.leave) s.leave(); },
+    resize() { (isMirror() ? cutStep : frameStep).resize(); },
+    down(e, p) { (isMirror() ? cutStep : frameStep).down(e, p); },
+    move(e, p) { (isMirror() ? cutStep : frameStep).move(e, p); },
+    up(e, p) { (isMirror() ? cutStep : frameStep).up(e, p); },
+    draw(dt) { (isMirror() ? cutStep : frameStep).draw(dt); }
   },
   doneStep
 ];
