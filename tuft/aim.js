@@ -28,7 +28,7 @@ function saveAimPref() {
 
 // 한 손가락 작업 하나(누름~뗌)의 상태
 // wait: 위치 맞추는 중 (아직 단계에 down을 안 보냄) { at, anchor, e, timer }
-const aim = { on: false, lift: false, finger: null, tip: null, raw: null, f: null, t: 0, hint: 0, wait: null };
+const aim = { on: false, lift: false, off: 0, finger: null, tip: null, raw: null, f: null, t: 0, hint: 0, wait: null };
 const aimLifted = () => aim.on && aim.lift;   // 도구 그림을 손가락 위로 따로 올릴 필요가 없는지
 
 function aimWanted() {
@@ -36,10 +36,12 @@ function aimWanted() {
   return !!(s && s.aim && s.aim());
 }
 // 손가락 자리 → 띄운 끝 자리 (화면 좌표)
+// 띄우는 거리는 터치를 시작할 때 한 번 정하고 한 줄 동안 그대로 둠
+// (움직이는 동안 바꾸면 화면 아래쪽에서 위아래로 움직일 때 건 끝이 손가락보다 빨라짐)
+function liftOffset(p) { return clamp(H - p.y - AIM_EDGE, 0, AIM_PX); }
 function liftPoint(p) {
   if (!aim.lift) return { x: p.x, y: p.y };
-  const off = clamp(H - p.y - AIM_EDGE, 0, AIM_PX);
-  return { x: p.x, y: p.y - off };
+  return { x: p.x, y: p.y - aim.off };
 }
 /* One Euro 필터 (화면 px, 초) */
 const lowpass = (a, prev, x) => prev + a * (x - prev);
@@ -62,6 +64,7 @@ function aimFilter(kind, e, p) {
     aim.on = aimWanted();
     aim.lift = aim.on && aimPref.lift && e.pointerType !== 'mouse';
     aim.f = null;
+    aim.off = liftOffset(p);
     if (!aim.on) return [p];
     aim.finger = p; aim.raw = liftPoint(p); aim.tip = filterPoint(aim.raw, now);
     if (!aim.lift) return [aim.tip];
