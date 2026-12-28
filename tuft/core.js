@@ -20,6 +20,7 @@ function freshState() {
     photo: { x: 0, y: 0, w: 0 },   // 사진 가운데 위치와 폭(cm)
     hasPhoto: false, punch: false, room: 0,
     shave: null,        // 길이 조절: 칸마다 '1'이면 짧게 밀기, '0'이면 길게 남기기
+    sketch: [],         // 4단계 펜 선: [x, y, x, y, ...] 단위 cm (실물에는 영향 없음)
     dots: [],           // 펀치니들 고리: [x, y, 실 번호, 묶음 번호]
     cut: null           // 거울 바깥선: 1도마다 가운데에서 잰 반지름(cm) 360개, 없으면 터프팅한 모양 그대로
   };
@@ -115,6 +116,7 @@ function loadDraft() {
     s.shave = typeof d.shave === 'string' && d.shave.length === N * N && /^[01]+$/.test(d.shave) ? d.shave : null;
     s.cut = Array.isArray(d.cut) && d.cut.length === 360 && d.cut.every(Number.isFinite) ? d.cut.map(r => clamp(r, 0, 30)) : null;
     s.dots = (Array.isArray(d.dots) ? d.dots : []).filter(t => Array.isArray(t) && t.length === 4 && t.every(Number.isFinite) && YARN[t[2]]).slice(0, 600);
+    s.sketch = (Array.isArray(d.sketch) ? d.sketch : []).filter(t => Array.isArray(t) && t.length >= 4 && t.length % 2 === 0 && t.every(Number.isFinite)).slice(0, 300);
     s.hasPhoto = !!d.hasPhoto; s.punch = s.dots.length > 0; s.room = clamp(d.room | 0, 0, 2);
     return s;
   } catch (e) { return null; }

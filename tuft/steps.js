@@ -71,7 +71,7 @@ const chooseStep = {
   pick(kind) {
     if (state.product !== kind) {
       const had = state.strokes.length || state.guide;
-      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.dots = []; state.punch = false;
+      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.dots = []; state.punch = false; state.sketch = [];
       if (photoImg) fitPhoto(photoImg);
       if (had) setMsg('작업판 크기가 달라져서 쏜 털은 비웠어요');
     }
@@ -94,17 +94,6 @@ chooseStep.refresh = () => {
 };
 
 /* ===== 자리만 있는 단계 (다음 차례에 만들 것) ===== */
-function placeholder(text, opts = {}) {
-  return {
-    enter() {
-      setMsg(text);
-      setExtra(el('p', { class: 'soon' }, '이 단계는 준비 중이라 빨리 넘길 수 있어요'));
-      setActions([{ label: opts.button || '빨리 넘기기', on: () => { if (opts.onSkip) opts.onSkip(); go(state.step + 1); } }]);
-    },
-    draw() { (opts.draw || (() => { drawBoard({ guide: 0.25 }); ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B); }))(); }
-  };
-}
-
 /* ===== 3. 사진 넣기 → 빔프로젝터 ===== */
 const photoStep = (() => {
   let light = 0, lightTo = 0, pts = new Map(), start = null, busy = false;
@@ -370,6 +359,7 @@ const gunStep = (() => {
     draw(dt) {
       drawBoard({ guide: 0.32 });
       ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B);
+      drawSketch(0.3);   // 털 위로도 연하게 보여 따라 쏘기 쉽게
       const { k, ox, oy } = geo, N = boardN();
       if (blink > 0 && blinkCells) {
         blink -= dt;
@@ -447,12 +437,12 @@ const doneStep = {
 
 const steps = [
   chooseStep,
-  placeholder('원단을 프레임에 팽팽하게 걸어요'),
+  fabricStep,
   photoStep,
-  placeholder('비친 모양을 따라 펜으로 선을 그어요. 지금은 사진의 색 덩어리가 밑그림이 돼요'),
+  sketchStep,
   gunStep,
   punchStep,
-  placeholder('원단을 뒤집어 뒷면에 붓으로 본드를 발라요'),
+  glueStep,
   lengthStep,
   {   // 9. 거울은 오려 내기, 액자는 끼우기
     enter() { (isMirror() ? cutStep : finishStep).enter(); },
