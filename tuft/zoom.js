@@ -68,6 +68,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // 화면 좌표는 따라 그리기 도우미(aim.js: 건 끝 띄우기, 손떨림 보정)를 거쳐 단계로 감
 function send(kind, e, p) {
   const s = curStep(), pts = aimFilter(kind, e, p);
+  if (!pts.length) return;   // 건 끝 위치만 맞추는 중
   if (kind === 'up') { for (let i = 0; i < pts.length - 1; i++) if (s.move) s.move(e, toWorld(pts[i])); }
   const last = pts[pts.length - 1];
   if (s[kind]) s[kind](e, toWorld(last));
@@ -92,7 +93,8 @@ function flushHeld() {             // 기다리던 탭이 두 번 탭이 아니�
 }
 function cancelWork(e, p) {        // 두 번째 손가락이 닿음: 방금 시작한 한 줄을 없던 일로
   const s = curStep();
-  if (s.cancel) { s.cancel(); aimReset(); }
+  if (aimWaiting()) aimReset();   // 아직 쏘기 전: 위치만 보던 것
+  else if (s.cancel) { s.cancel(); aimReset(); }
   else send('up', e, p);
   workId = null;
 }

@@ -4,7 +4,9 @@
    2) 손떨림 보정: 잔떨림만 걸러 선을 부드럽게. 손으로 그은 큰 삐뚤거림은 남김
    단계가 aim()으로 켜 두면 zoom.js가 화면 좌표를 여기 거쳐서 넘김 */
 const AIM_PX = 57;          // 1.5cm ≈ 57 CSS px
-const AIM_EDGE = 4;         // 손가락이 화면 아래 끝에서 이만큼까지 오면 띄우기 0 (원단 아래 끝도 닿게)
+const AIM_EDGE = 4;
+const AIM_STILL_MS = 300; // 건 끝을 띄웠을 때: 터치하면 위치만 보여 주고, 이만큼 멈추면 쏘기 시작
+const AIM_STILL_PX = 5;   // 이보다 덜 움직이면 멈춘 것으로 봄         // 손가락이 화면 아래 끝에서 이만큼까지 오면 띄우기 0 (원단 아래 끝도 닿게)
 // One Euro 필터 값: min = 천천히 그릴 때 거르는 세기(낮을수록 부드럽게), beta = 빠를수록 덜 거름
 const STEADY = {
   weak:   { name: '약하게', min: 6,   beta: 0.05 },
@@ -25,7 +27,8 @@ function saveAimPref() {
 }
 
 // 한 손가락 작업 하나(누름~뗌)의 상태
-const aim = { on: false, lift: false, finger: null, tip: null, raw: null, f: null, t: 0, hint: 0 };
+// wait: 위치 맞추는 중 (아직 단계에 down을 안 보냄) { at, anchor, e, timer }
+const aim = { on: false, lift: false, finger: null, tip: null, raw: null, f: null, t: 0, hint: 0, wait: null };
 const aimLifted = () => aim.on && aim.lift;   // 도구 그림을 손가락 위로 따로 올릴 필요가 없는지
 
 function aimWanted() {
@@ -61,17 +64,29 @@ function aimFilter(kind, e, p) {
     aim.f = null;
     if (!aim.on) return [p];
     aim.finger = p; aim.raw = liftPoint(p); aim.tip = filterPoint(aim.raw, now);
-    if (aim.lift && !aimPref.hinted) {
-      aimPref.hinted = true; aim.hint = 2.6;
+    if (!aim.lift) return [aim.tip];
+    // 건 끝을 띄웠으면: 먼저 위치만 보여 주고, 잠깐 멈추면 그 자리부터 시작
+    if (!aimPref.hinted) {
+      aimPref.hinted = true; aim.hint = 3.2;
       try { localStorage.setItem('tuft-aim-hint', 'done'); } catch (err) { /* 무시 */ }
     }
-    return [aim.tip];
+    aim.wait = { at: now, anchor: p, e, timer: setTimeout(aimGo, AIM_STILL_MS) };
+    return [];
   }
   if (!aim.on) return [p];
   if (kind === 'move') {
     aim.finger = p; aim.raw = liftPoint(p); aim.tip = filterPoint(aim.raw, now);
+    if (aim.wait) {   // 위치 맞추는 중: 움직이면 다시 기다림
+      aim.wait.e = e;
+      if (Math.hypot(p.x - aim.wait.anchor.x, p.y - aim.wait.anchor.y) > AIM_STILL_PX) {
+        clearTimeout(aim.wait.timer);
+        aim.wait.anchor = p; aim.wait.at = now; aim.wait.timer = setTimeout(aimGo, AIM_STILL_MS);
+      }
+      return [];
+    }
     return [aim.tip];
   }
+  if (aim.wait) { aimReset(); return []; }   // 위치만 보다가 뗌: 아무것도 안 쏨
   // up: 필터가 덜 따라온 만큼 손을 뗀 자리까지 짧게 이어 줌 (선이 짧아지지 않게)
   const end = liftPoint(p), from = aim.tip || end, out = [], gap = Math.hypot(end.x - from.x, end.y - from.y);
   const n = Math.min(6, Math.floor(gap / 3));
@@ -80,7 +95,21 @@ function aimFilter(kind, e, p) {
   aimReset();
   return out;
 }
-function aimReset() { aim.on = false; aim.lift = false; aim.finger = aim.tip = aim.raw = aim.f = null; }
+// 멈췄음: 지금 건 끝 자리에서 쏘기 시작
+function aimGo() {
+  const w = aim.wait;
+  if (!w || !aim.tip) return;
+  aim.wait = null;
+  const t = aim.tip;
+  aim.f = { x: t.x, y: t.y, dx: 0, dy: 0 }; aim.t = performance.now();
+  buzz(15); tone(880, 990, 0.04, 0.08);
+  const s = steps[state.step - 1];
+  if (s.down) s.down(w.e, toWorld(t));
+}
+const aimWaiting = () => !!aim.wait;
+function aimReset() {
+  if (aim.wait) { clearTimeout(aim.wait.timer); aim.wait = null; }
+  aim.on = false; aim.lift = false; aim.finger = aim.tip = aim.raw = aim.f = null; }
 
 // 손가락 자리에서 띄운 끝까지 옅은 점선 + 끝 과녁, 처음 한 번 안내 말풍선 (화면 좌표로 그림)
 function drawAim(dt) {
@@ -98,22 +127,29 @@ function drawAim(dt) {
     ctx.lineWidth = 1.5; ctx.strokeStyle = '#7A2E2E';
     ctx.beginPath(); ctx.arc(t.x, t.y, 5, 0, TAU); ctx.stroke();
     ctx.fillStyle = '#7A2E2E'; ctx.beginPath(); ctx.arc(t.x, t.y, 1.4, 0, TAU); ctx.fill();
+    if (aim.wait) {   // 위치 맞추는 중: 멈추면 차오르는 동그라미, 다 차면 시작
+      const k = clamp((performance.now() - aim.wait.at) / AIM_STILL_MS, 0, 1);
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255, 255, 255, .85)';
+      ctx.beginPath(); ctx.arc(t.x, t.y, 12, 0, TAU); ctx.stroke();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#7A2E2E';
+      ctx.beginPath(); ctx.arc(t.x, t.y, 12, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
+    }
     ctx.restore();
   }
   if (aim.hint > 0) {
     aim.hint = Math.max(0, aim.hint - dt);
-    const at = aim.tip || { x: W / 2, y: H / 2 }, text = '건 끝이 손가락 위에 떠 있어요';
+    const at = aim.tip || { x: W / 2, y: H / 2 }, lines = ['건 끝이 손가락 위에 떠 있어요', '위치를 맞추고 잠깐 멈추면 시작해요'];
     ctx.save();
     ctx.globalAlpha = Math.min(1, aim.hint * 2);
     ctx.font = '700 13px "Noto Sans KR", sans-serif';
-    const w = ctx.measureText(text).width + 22, h = 32;
+    const w = Math.max(...lines.map(s => ctx.measureText(s).width)) + 24, h = 50;
     const x = clamp(at.x - w / 2, 8, W - w - 8), y = Math.max(8, at.y - h - 30);
     ctx.fillStyle = 'rgba(46, 41, 36, .9)';
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 16); ctx.fill();
     const ax = clamp(at.x, x + 14, x + w - 14);
     ctx.beginPath(); ctx.moveTo(ax - 6, y + h); ctx.lineTo(ax + 6, y + h); ctx.lineTo(ax, y + h + 7); ctx.fill();
     ctx.fillStyle = '#f6f1e6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, x + w / 2, y + h / 2 + 1);
+    ctx.fillText(lines[0], x + w / 2, y + 16); ctx.fillText(lines[1], x + w / 2, y + 35);
     ctx.restore();
   }
 }
@@ -123,7 +159,7 @@ function openAimSettings() {
   const body = () => [
     el('p', { class: 'small' }, '스케치·선 쏘기·오리기에서 섬세하게 따라 그리기 쉽게 도와줘요'),
     el('h3', { class: 'set-title' }, '건 끝 띄우기'),
-    el('p', { class: 'small' }, '쏘는 지점을 손가락보다 약 1.5cm 위에 보여 줘요'),
+    el('p', { class: 'small' }, '쏘는 지점을 손가락보다 약 1.5cm 위에 보여 줘요. 터치하면 위치만 보이고, 잠깐 멈추면 시작해요'),
     el('div', { class: 'chips', role: 'group', 'aria-label': '건 끝 띄우기' },
       ...[[true, '켜기'], [false, '끄기']].map(([v, name]) => el('button', {
         type: 'button', class: 'chip', 'aria-pressed': String(aimPref.lift === v),
