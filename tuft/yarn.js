@@ -27,7 +27,17 @@ function clipArea(c, k, grow = 0.25) {
 }
 
 // 고리 하나: 살짝 눌린 동그라미 + 그림자 + 반짝임
+// shortPile이 true면 바리깡으로 민 털: 작고 납작하고 반짝임 없음 (난수는 긴 털과 같은 4번만 써서 자리가 같게)
+let shortPile = false;
 function drawLoop(c, x, y, k, hex, rnd) {
+  if (shortPile) {
+    const r = (0.17 + rnd() * 0.04) * k;
+    c.fillStyle = shade(hex, -0.2 + rnd() * 0.1);
+    c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+    c.fillStyle = shade(hex, -0.3);
+    c.fillRect(x + (rnd() - 0.5) * r, y + (rnd() - 0.5) * r, Math.max(1, 0.05 * k), Math.max(1, 0.05 * k));
+    return;
+  }
   const rx = (0.3 + rnd() * 0.06) * k, ry = (0.24 + rnd() * 0.05) * k, a = rnd() * Math.PI;
   c.save(); c.translate(x, y); c.rotate(a);
   c.fillStyle = shade(hex, -0.32);
@@ -75,4 +85,47 @@ function renderYarn(cv, k, strokes = state.strokes) {
   c.save(); clipArea(c, k);
   for (const st of strokes) stampStroke(c, k, st);
   c.restore();
+}
+
+/* ===== 길이 조절: 긴 털과 짧게 민 털을 칸별로 섞어 그림 ===== */
+// state.shave: 칸마다 '1'이면 짧게 민 곳
+const pileCache = { key: '', long: null, short: null };
+function pileLayers(px, k) {
+  const key = `${px}|${k}|${state.strokes.length}|${state.slots.join()}|${state.strokes.reduce((a, st) => a + st.p.length, 0)}`;
+  if (pileCache.key !== key) {
+    const make = sh => { const cv = document.createElement('canvas'); cv.width = cv.height = px; shortPile = sh; renderYarn(cv, k); shortPile = false; return cv; };
+    pileCache.long = make(false); pileCache.short = make(true); pileCache.key = key;
+  }
+  return pileCache;
+}
+const hasShave = () => !!state.shave && state.shave.includes('1');
+// 긴 털이 짧은 털 위로 도드라져 보이게 그림자를 깔고 합침
+function renderPile(cv, k, live = null) {
+  const shave = live || state.shave;
+  const c = cv.getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  if (!shave || !shave.includes('1')) { renderYarn(cv, k); return; }
+  const N = boardN(), px = cv.width, L = pileLayers(px, k);
+  const mask = document.createElement('canvas'); mask.width = mask.height = px;
+  const mc = mask.getContext('2d'); mc.fillStyle = '#000';
+  for (let n = 0; n < shave.length; n++) if (shave[n] === '1') mc.fillRect((n % N) * k - 0.5, Math.floor(n / N) * k - 0.5, k + 1, k + 1);
+  const part = (src, op) => {
+    const t = document.createElement('canvas'); t.width = t.height = px;
+    const tc = t.getContext('2d'); tc.drawImage(src, 0, 0);
+    tc.globalCompositeOperation = op; tc.drawImage(mask, 0, 0);
+    return t;
+  };
+  // 짧게 민 곳: 털 끝이 잘린 벨벳처럼 고른 바닥색 위에 작은 점
+  const grid = computeGrid();
+  for (let n = 0; n < shave.length; n++) if (shave[n] === '1' && grid[n] >= 0) {
+    c.fillStyle = shade(YARN[state.slots[grid[n]]].hex, -0.06);
+    c.fillRect((n % N) * k - 0.3, Math.floor(n / N) * k - 0.3, k + 0.6, k + 0.6);
+  }
+  c.drawImage(part(L.short, 'destination-in'), 0, 0);
+  const longPart = part(L.long, 'destination-out');
+  c.save();
+  c.shadowColor = 'rgba(40, 28, 16, .55)'; c.shadowBlur = 0.6 * k; c.shadowOffsetX = 0.12 * k; c.shadowOffsetY = 0.28 * k;
+  c.drawImage(longPart, 0, 0);
+  c.restore();
+  c.drawImage(longPart, 0, 0);
 }

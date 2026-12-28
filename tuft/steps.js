@@ -71,7 +71,7 @@ const chooseStep = {
   pick(kind) {
     if (state.product !== kind) {
       const had = state.strokes.length || state.guide;
-      state.product = kind; state.strokes = []; state.guide = null;
+      state.product = kind; state.strokes = []; state.guide = null; state.shave = null;
       if (photoImg) fitPhoto(photoImg);
       if (had) setMsg('작업판 크기가 달라져서 쏜 털은 비웠어요');
     }
@@ -297,7 +297,7 @@ const gunStep = (() => {
     openSheet(adding ? `${slot + 1}번째 실 고르기` : `${slot + 1}번 실 바꾸기`, ...kids);
   }
   function undo() {
-    state.strokes.pop(); yarnDirty = true; saveDraft();
+    state.strokes.pop(); state.shave = null; yarnDirty = true; saveDraft();
     tone(500, 300, 0.1, 0.12); show('마지막 줄을 뺐어요');
   }
   function emptyNeeded() {
@@ -349,7 +349,7 @@ const gunStep = (() => {
     leave() { gunSound.stop(); saveDraft(); },
     down(e, p) {
       if (live) return;
-      live = { s: cur, p: [] }; state.strokes.push(live);
+      live = { s: cur, p: [] }; state.strokes.push(live); state.shave = null;   // 털이 바뀌면 길이 조절은 다시
       gunPos = p; last = p; lastT = performance.now();
       gunSound.start(); buzz(20);
       addPoint(toCm(p));
@@ -456,7 +456,7 @@ const steps = [
   gunStep,
   placeholder('펀치니들은 털 위에 작고 봉긋한 고리를 더해 입체적인 포인트를 주는 단계예요. 눈, 하트, 작은 글씨처럼 도드라지게 하고 싶은 곳에 써 보세요.', { button: '건너뛰기', onSkip: () => { state.punch = false; } }),
   placeholder('원단을 뒤집어 뒷면에 붓으로 본드를 발라요'),
-  placeholder('원단을 떼어 앞면으로 뒤집고 털 길이를 정해요. 지금은 모두 길게 남겨요'),
+  lengthStep,
   finishStep,
   doneStep
 ];

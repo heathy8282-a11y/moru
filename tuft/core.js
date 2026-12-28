@@ -18,7 +18,8 @@ function freshState() {
     guide: null,        // 사진에서 만든 색 덩어리: 칸마다 YARN 번호 문자('a'~'l') 또는 '.'
     guideColors: 3,     // 사진에서 뽑을 색 수
     photo: { x: 0, y: 0, w: 0 },   // 사진 가운데 위치와 폭(cm)
-    hasPhoto: false, punch: false, room: 0
+    hasPhoto: false, punch: false, room: 0,
+    shave: null         // 길이 조절: 칸마다 '1'이면 짧게 밀기, '0'이면 길게 남기기
   };
 }
 let state = freshState();
@@ -136,6 +137,7 @@ function loadDraft() {
     s.guideColors = clamp(d.guideColors | 0 || 3, 1, CONFIG.maxColors);
     const ph = d.photo || {};
     s.photo = { x: +ph.x || 0, y: +ph.y || 0, w: +ph.w || 0 };
+    s.shave = typeof d.shave === 'string' && d.shave.length === N * N && /^[01]+$/.test(d.shave) ? d.shave : null;
     s.hasPhoto = !!d.hasPhoto; s.punch = false; s.room = clamp(d.room | 0, 0, 2);
     return s;
   } catch (e) { return null; }
@@ -175,7 +177,9 @@ function tone(from, to, len, vol, type = 'sine', delay = 0) {
   o.start(t); o.stop(t + len + 0.02);
 }
 const chime = notes => notes.forEach((f, i) => tone(f, f, 0.35, 0.13, 'sine', 0.05 + i * 0.07));
-const buzz = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
+const buzz = ms => {   // 한 번이라도 누른 뒤에만 (브라우저가 막음)
+  if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(ms);
+};
 const clickSound = () => { tone(2400, 900, 0.03, 0.3, 'square'); tone(180, 90, 0.08, 0.35, 'triangle', 0.01); };
 
 // 터프팅 건 "드르륵": 톱니파를 빠르게 끊어서 냄. speed(0~1)에 따라 높낮이가 바뀜

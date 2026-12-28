@@ -48,7 +48,7 @@ function renderProduct(px) {
 }
 function renderYarnInto(c, k) {
   const tmp = document.createElement('canvas'); tmp.width = tmp.height = Math.ceil(boardN() * k);
-  renderYarn(tmp, k);
+  renderPile(tmp, k);
   c.drawImage(tmp, 0, 0);
 }
 function drawGlass(c, x, y, r) {
@@ -130,7 +130,7 @@ function drawRoom(c, w, h, room, art) {
 function workOrder() {
   const W = 1080, N = boardN(), cs = Math.floor(860 / N), gw = cs * N;
   const { grid, cut, count } = finalShape();
-  const H = 260 + gw + 80 + state.slots.length * 54 + 330 + 260;
+  const H = 260 + gw + 112 + state.slots.length * 54 + 330 + 260;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   const font = (s, b = 400) => `${b} ${s}px "Noto Sans KR", system-ui, sans-serif`;
@@ -152,6 +152,14 @@ function workOrder() {
     if (grid[n] >= 0) { c.fillStyle = YARN[state.slots[grid[n]]].hex; c.fillRect(gx + i * cs, gy + j * cs, cs, cs); }
     else if (cut[n]) { c.fillStyle = 'rgba(200, 60, 50, .18)'; c.fillRect(gx + i * cs, gy + j * cs, cs, cs); }
     else if (!inArea(i, j)) { c.fillStyle = '#e4ddd0'; c.fillRect(gx + i * cs, gy + j * cs, cs, cs); }
+  }
+  if (hasShave()) {               // 짧게 밀 곳: 빗금
+    c.save(); c.strokeStyle = 'rgba(0, 0, 0, .55)'; c.lineWidth = 1.5;
+    for (let n = 0; n < grid.length; n++) if (grid[n] >= 0 && state.shave[n] === '1') {
+      const x = gx + (n % N) * cs, y = gy + Math.floor(n / N) * cs;
+      c.beginPath(); c.moveTo(x, y + cs); c.lineTo(x + cs, y); c.moveTo(x, y + cs / 2); c.lineTo(x + cs / 2, y); c.moveTo(x + cs / 2, y + cs); c.lineTo(x + cs, y + cs / 2); c.stroke();
+    }
+    c.restore();
   }
   c.lineWidth = 1;
   for (let t = 0; t <= N; t++) {
@@ -186,6 +194,7 @@ function workOrder() {
   let y = gy + gw + 44;
   c.font = font(22); c.fillStyle = '#6b6055';
   c.fillText(isMirror() ? '1칸 = 1cm · 굵은 선 5cm · 점선: 거울 자리 · 빨간 선: 오려 낼 바깥선' : '1칸 = 1cm · 굵은 선 5cm · 빈 칸은 원단 그대로', 60, y);
+  if (hasShave()) { y += 32; c.fillText('빗금 칸: 바리깡으로 짧게 밀기 · 나머지: 길게 남기고 가위로 끝만 다듬기', 60, y); }
   if (count) { y += 32; c.fillText(`옅은 빨강 칸 ${count}개: 가늘거나 뾰족해서 잘라 낸 곳`, 60, y); }
 
   // 실 색 범례
@@ -205,7 +214,7 @@ function workOrder() {
   c.font = font(24);
   const notes = [
     `펀치니들: ${state.punch ? '있음' : '없음'}`,
-    '길이 조절: 모두 길게 남기기 (가위로 끝만 다듬기)',
+    lengthNote(grid),
     isMirror() ? '마감: 오린 뒤 받침판에 붙이고 가운데 거울 끼우기, 벽걸이 고리' : '마감: 액자에 끼우고 뒤판 닫기, 벽걸이 고리',
     '손님이 쏜 삐뚤거림을 살려서 만들기'
   ];
@@ -222,4 +231,11 @@ function workOrder() {
     c.fillText('손님이 올린 사진', W - 60 - box * 2 - 30, y + box + 26);
   }
   return cv;
+}
+
+function lengthNote(grid) {
+  let long = 0, short = 0;
+  for (let n = 0; n < grid.length; n++) if (grid[n] >= 0) { if (state.shave && state.shave[n] === '1') short++; else long++; }
+  if (!short) return '길이 조절: 모두 길게 남기기 (가위로 끝만 다듬기)';
+  return `길이 조절: 길게 남기기 약 ${long}cm² · 짧게 밀기 약 ${short}cm² (빗금 칸)`;
 }
