@@ -134,9 +134,9 @@ const lengthStep = (() => {
     return filled;
   }
   function pileLayer() {
-    const px = Math.ceil(geo.B * dpr);
+    const px = Math.ceil(geo.B * lsc());
     if (pileCv.width !== px) { pileCv.width = pileCv.height = px; pileDirty = true; }
-    if (pileDirty) { renderPile(pileCv, geo.k * dpr, live); pileDirty = false; }
+    if (pileDirty) { renderPile(pileCv, geo.k * lsc(), live); pileDirty = false; }
     return pileCv;
   }
   return {
@@ -160,6 +160,11 @@ const lengthStep = (() => {
       if (!pos) return;
       pos = p; work(p);
       if (tool === 'clip' && Math.random() < 0.25) buzz(10);
+    },
+    cancel() {   // 두 번째 손가락이 닿음: 방금 민 곳은 없던 일로
+      if (!pos) return;
+      pos = null; lastCm = null; motorSound.stop(); changed.clear();
+      if (history.length) { live = history.pop().split(''); pileDirty = true; }
     },
     up() {
       if (!pos) return;
@@ -207,7 +212,7 @@ const lengthStep = (() => {
   };
 
   function drawTool(p) {
-    ctx.save(); ctx.translate(p.x + 6, p.y - 30);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(zu(), zu()); ctx.translate(6, -30);   // 확대해도 손가락 크기 그대로
     if (tool === 'clip') {        // 바리깡
       ctx.rotate(0.35 + Math.sin(time * 90) * 0.02);
       ctx.fillStyle = '#5b6770'; ctx.beginPath(); ctx.roundRect(-11, -52, 22, 50, 9); ctx.fill();

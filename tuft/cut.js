@@ -102,7 +102,7 @@ const cutStep = (() => {
   // hole → holeDrop → outer → outerDrop → glass(받침판에 거울 놓기) → place(터프팅 붙이기) → hook → done
   let phase = 'hole', drawn = null, covered = 0, last = null, pos = null, travel = 0, warnAt = 0;
   let wholeCv = null, fabCv = null, plugCv = null, scrapCv = null, pieceCv = null, edge = null, drop = 0;
-  let glass = null, piece = null, grabbed = null, hook = false, glow = 0, shine = -1, untufted = false;
+  let glass = null, piece = null, grabbed = null, hook = false, glow = 0, shine = -1, untufted = false, snap = null;
   const center = () => ({ x: geo.ox + geo.B / 2, y: geo.oy + geo.B / 2 });
   const GLASS_S = 0.4, PIECE_S = 0.4;
   const homeOf = (r, s) => ({ x: W - r * geo.k * s - 8, y: H - r * geo.k * s - 8 });
@@ -111,18 +111,18 @@ const cutStep = (() => {
   const range = () => phase === 'hole' ? { lo: holeLo(), hi: holeHi() } : { lo: outerMinR(), hi: areaR() };
 
   function boardImage() {            // 털이 박힌 원단 전체 (오리기 전)
-    const px = Math.ceil(geo.B * dpr), cv = document.createElement('canvas');
+    const px = Math.ceil(geo.B * lsc()), cv = document.createElement('canvas');
     cv.width = cv.height = px;
     const c = cv.getContext('2d');
-    drawFabric(c, 0, 0, px, px, geo.k * dpr);
+    drawFabric(c, 0, 0, px, px, geo.k * lsc());
     const pile = document.createElement('canvas'); pile.width = pile.height = px;
-    renderPile(pile, geo.k * dpr); c.drawImage(pile, 0, 0);
+    renderPile(pile, geo.k * lsc()); c.drawImage(pile, 0, 0);
     return cv;
   }
-  const blank = () => { const cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(geo.B * dpr); return cv; };
+  const blank = () => { const cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(geo.B * lsc()); return cv; };
   // 구멍을 뺀 원단, 떨어질 가운데 조각
   function buildHole() {
-    const kk = geo.k * dpr, e = holeEdge();
+    const kk = geo.k * lsc(), e = holeEdge();
     wholeCv = boardImage();
     plugCv = blank();
     const pc = plugCv.getContext('2d'); edgePath(pc, e, kk); pc.clip(); pc.drawImage(wholeCv, 0, 0);
@@ -133,9 +133,9 @@ const cutStep = (() => {
   // 붙일 터프팅 조각, 바깥으로 떨어질 원단
   function buildOuter() {
     if (!fabCv) buildHole();
-    const kk = geo.k * dpr;
+    const kk = geo.k * lsc();
     edge = outerEdge();
-    pieceCv = renderProduct(Math.ceil(geo.B * dpr), { glass: false, board: false });
+    pieceCv = renderProduct(Math.ceil(geo.B * lsc()), { glass: false, board: false });
     scrapCv = blank();
     const sc = scrapCv.getContext('2d'); sc.drawImage(fabCv, 0, 0);
     sc.globalCompositeOperation = 'destination-out'; edgePath(sc, edge, kk); sc.fill();
@@ -287,11 +287,24 @@ const cutStep = (() => {
       grabbed = null; phase = keep; rebuild(keep); hook = h;
     },
     leave() { saveDraft(); },
+    canZoom: () => cutting(),   // 가위로 오리는 동안만 확대 (받침판·거울 붙이기는 전체 화면)
+    sharpen() {                 // 확대 배율에 맞춰 오리기 그림을 선명하게 다시 만듦
+      if (!cutting()) return;
+      rebuild(phase);
+    },
+    cancel() {                  // 두 번째 손가락이 닿음: 이번에 오린 선은 없던 일로
+      if (!pos) return;
+      pos = null; last = null;
+      if (snap && snap.phase === phase) { drawn = snap.drawn; covered = snap.covered; }
+      snap = null;
+      const pct = $('cutPct'); if (pct) pct.textContent = pctText();
+    },
     down(e, p) {
       if (cutting()) {
         const cm = toCm(p), m = boardN() / 2, r0 = Math.hypot(cm.x - m, cm.y - m);
         if (phase === 'hole' && Math.abs(r0 - holeR()) > product().wobble + 2) { warn('가위를 점선 가까이에 대고 오려요'); return; }
         if (phase === 'outer' && r0 < outerMinR() - 2) { warn('바깥 둘레는 안쪽 점선보다 바깥에서 오려요'); return; }
+        snap = { drawn: drawn.slice(), covered, phase };   // 두 손가락으로 바뀌면 되돌릴 것
         pos = p; last = null; travel = 0; cutAt(p); return;
       }
       if (phase === 'glass' && glass && Math.hypot(p.x - glass.x, p.y - glass.y) < glassR() * geo.k * glass.s + 10) {
@@ -321,12 +334,13 @@ const cutStep = (() => {
     },
     draw(dt) {
       const { ox, oy, B, k } = geo, c = center();
+      const u = zu();   // 확대해도 안내 선 굵기는 그대로
       const guide = (r, dash, color, w = 1.5) => {
-        ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = w;
+        ctx.setLineDash(dash.map(d => d * u)); ctx.strokeStyle = color; ctx.lineWidth = w * u;
         ctx.beginPath(); ctx.arc(c.x, c.y, r * k, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       };
       const drawnLine = () => {
-        ctx.strokeStyle = '#c8402f'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.strokeStyle = '#c8402f'; ctx.lineWidth = 3 * u; ctx.lineCap = 'round';
         ctx.beginPath();
         let open = false;
         for (let b = 0; b <= CUT_N; b++) {
@@ -439,7 +453,7 @@ const cutStep = (() => {
     }
   };
   function drawShears(p) {
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(-0.8);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(zu(), zu()); ctx.rotate(-0.8);
     const open = Math.abs(Math.sin(time * 16)) * 0.3 + 0.05;
     for (const s of [-1, 1]) {
       ctx.save(); ctx.rotate(s * open);

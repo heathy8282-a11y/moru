@@ -38,6 +38,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 
 .work { position: relative; min-height: 0; overflow: hidden; }
 #c { position: absolute; inset: 0; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* 작업판 확대 버튼: 오른쪽 아래 구석 */
+.zoom { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.zoom .round { width: 42px; height: 42px; font-size: 22px; font-weight: 700; background: rgba(246, 241, 230, .92); }
+.zoom .round:disabled { opacity: .4; cursor: default; }
 
 .choose {
   position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;

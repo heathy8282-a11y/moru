@@ -104,6 +104,14 @@ const punchStep = (() => {
         lastCm = cm;
       }
     },
+    cancel() {   // 두 번째 손가락이 닿음: 방금 찍은 고리는 없던 일로
+      if (!pos) return;
+      pos = null;
+      if (!added) return;
+      state.dots = state.dots.filter(d => d[3] !== group);
+      state.punch = state.dots.length > 0; yarnDirty = backDirty = true; pops = []; added = 0;
+      show();
+    },
     up() {
       if (!pos) return;
       pos = null; saveDraft();
@@ -118,10 +126,10 @@ const punchStep = (() => {
     },
     draw(dt) {
       const { ox, oy, B, k } = geo;
-      const px = Math.ceil(B * dpr);
+      const px = Math.ceil(B * lsc());
       if (baseCv.width !== px) { baseCv.width = baseCv.height = px; baseDirty = true; }
       if (baseDirty) {            // 뒷면 실땀만 (펀치니들 땀은 아래에서 매번 그림)
-        renderBack(baseCv, k * dpr, false); baseDirty = false;
+        renderBack(baseCv, k * lsc(), false); baseDirty = false;
       }
       const back = () => {
         drawBoard({});
@@ -150,7 +158,7 @@ const punchStep = (() => {
       for (const p of pops) p.t += dt;
       while (pops.length && pops[0].t > 0.6) pops.shift();
       if (pos) {                   // 펀치니들 바늘
-        ctx.save(); ctx.translate(pos.x, pos.y - 4); ctx.rotate(0.3);
+        ctx.save(); ctx.translate(pos.x, pos.y); ctx.scale(zu(), zu()); ctx.translate(0, -4); ctx.rotate(0.3);
         ctx.fillStyle = '#c99a5b'; ctx.beginPath(); ctx.roundRect(-6, -58, 12, 34, 5); ctx.fill();
         ctx.fillStyle = '#d7dde0'; ctx.fillRect(-1.5, -26, 3, 24);
         ctx.strokeStyle = YARN[color].hex; ctx.lineWidth = 2.5;

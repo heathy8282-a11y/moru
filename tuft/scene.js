@@ -136,12 +136,13 @@ const sketchStep = (() => {
       if (state.sketch[state.sketch.length - 1].length < 4) state.sketch.pop();
       saveDraft(); show();
     },
+    cancel() { if (pen) { pen = null; state.sketch.pop(); } },   // 두 번째 손가락이 닿음: 방금 그은 선은 없던 일로
     draw() {
       drawBoard({ guide: 0.45 });
       drawSketch(1);
       drawHoleMark();
       if (pen) {   // 펜
-        ctx.save(); ctx.translate(pen.x, pen.y); ctx.rotate(0.5);
+        ctx.save(); ctx.translate(pen.x, pen.y); ctx.scale(zu(), zu()); ctx.rotate(0.5);
         ctx.fillStyle = '#3c4a66'; ctx.beginPath(); ctx.roundRect(-5, -62, 10, 50, 3); ctx.fill();
         ctx.fillStyle = '#e8e2d4'; ctx.beginPath(); ctx.moveTo(-5, -12); ctx.lineTo(5, -12); ctx.lineTo(0, 0); ctx.fill();
         ctx.restore();
@@ -153,7 +154,7 @@ function drawSketch(alpha) {
   if (!state.sketch || !state.sketch.length) return;
   const { k, ox, oy } = geo;
   ctx.save();
-  ctx.globalAlpha = alpha; ctx.strokeStyle = '#2f3d5c'; ctx.lineWidth = Math.max(1.5, k * 0.12);
+  ctx.globalAlpha = alpha; ctx.strokeStyle = '#2f3d5c'; ctx.lineWidth = Math.max(1.5 * zu(), k * 0.12);
   ctx.lineCap = ctx.lineJoin = 'round';
   for (const s of state.sketch) {
     ctx.beginPath(); ctx.moveTo(ox + s[0] * k, oy + s[1] * k);

@@ -4,21 +4,15 @@ function point(e) {
   const r = canvas.getBoundingClientRect();
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
+// 손가락은 확대 기능(zoom.js)을 거쳐 단계로 감: 한 손가락은 작업, 두 손가락은 확대·이동
 canvas.addEventListener('pointerdown', e => {
   wakeAudio();
   canvas.setPointerCapture(e.pointerId);
-  const s = steps[state.step - 1];
-  if (s.down) s.down(e, point(e));
+  zoomInput.down(e, point(e));
 });
-canvas.addEventListener('pointermove', e => {
-  const s = steps[state.step - 1];
-  if (s.move) s.move(e, point(e));
-});
+canvas.addEventListener('pointermove', e => zoomInput.move(e, point(e)));
 for (const type of ['pointerup', 'pointercancel']) {
-  canvas.addEventListener(type, e => {
-    const s = steps[state.step - 1];
-    if (s.up) s.up(e, point(e));
-  });
+  canvas.addEventListener(type, e => zoomInput.up(e, point(e)));
 }
 document.addEventListener('pointerdown', wakeAudio, { once: true });
 
@@ -44,6 +38,7 @@ new ResizeObserver(() => {
   if (Math.abs(box.width - lastW) < 1 && Math.abs(box.height - lastH) < 1) return;
   lastW = box.width; lastH = box.height;
   layout();
+  zoomResize();
   const s = steps[state.step - 1];
   if (s === doneStep && s.scene) s.render();
   if (s.resize) s.resize();
@@ -55,7 +50,7 @@ function frame(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#e9e1d0'; ctx.fillRect(0, 0, W, H);
   const s = steps[state.step - 1];
-  if (s.draw && (state.product || s === chooseStep)) s.draw(dt);
+  if (s.draw && (state.product || s === chooseStep)) drawZoomed(s, dt);
   requestAnimationFrame(frame);
 }
 

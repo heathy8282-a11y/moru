@@ -16,16 +16,17 @@ function layout() {
   yarnDirty = backDirty = true;
 }
 const toCm = p => ({ x: (p.x - geo.ox) / geo.k, y: (p.y - geo.oy) / geo.k });
+// 털·실땀 그림은 확대했을 때 선명하도록 lsc() 배율로 그림 (zoom.js)
 function yarnLayer() {
-  const px = Math.ceil(geo.B * dpr);
+  const px = Math.ceil(geo.B * lsc());
   if (yarnCv.width !== px) { yarnCv.width = yarnCv.height = px; yarnDirty = backDirty = true; }
-  if (yarnDirty) { renderYarn(yarnCv, geo.k * dpr); drawDots(yarnCv.getContext('2d'), geo.k * dpr); yarnDirty = false; }
+  if (yarnDirty) { renderYarn(yarnCv, geo.k * lsc()); drawDots(yarnCv.getContext('2d'), geo.k * lsc()); yarnDirty = false; }
   return yarnCv;
 }
 function backLayer() {   // 뒷면(실땀) 화면용
-  const px = Math.ceil(geo.B * dpr);
+  const px = Math.ceil(geo.B * lsc());
   if (backCv.width !== px) { backCv.width = backCv.height = px; backDirty = true; }
-  if (backDirty) { renderBack(backCv, geo.k * dpr); backDirty = false; }
+  if (backDirty) { renderBack(backCv, geo.k * lsc()); backDirty = false; }
   return backCv;
 }
 // 원단 뒤집기: t 0→1 동안 가로로 납작해졌다 펴짐. 앞 절반은 drawA, 뒤 절반은 drawB
@@ -61,7 +62,7 @@ function drawBoard(opts = {}) {
     ctx.beginPath(); ctx.rect(ox, oy, B, B); ctx.arc(cx, cy, areaR() * k, 0, TAU, true); ctx.fill();
     ctx.fillStyle = 'rgba(120, 140, 150, .16)';              // 거울이 보일 자리
     ctx.beginPath(); ctx.arc(cx, cy, holeR() * k, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(70, 60, 50, .25)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(70, 60, 50, .25)'; ctx.lineWidth = zu();
     ctx.beginPath(); ctx.arc(cx, cy, areaR() * k, 0, TAU); ctx.stroke();
     drawHoleMark();
   }
@@ -69,22 +70,22 @@ function drawBoard(opts = {}) {
 // 거울: 가운데 "거울이 보일 자리" 점선 원 (털 위에도 보이게 따로 그림)
 function drawHoleMark(alpha = 1) {
   if (!isMirror()) return;
-  const { k, ox, oy, B } = geo, cx = ox + B / 2, cy = oy + B / 2, r = holeR() * k;
+  const { k, ox, oy, B } = geo, cx = ox + B / 2, cy = oy + B / 2, r = holeR() * k, u = zu();   // 확대해도 선 굵기와 글씨는 그대로
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255, 255, 255, .55)';        // 30cm 거울 자리 (얇은 실선)
+  ctx.lineWidth = 2.5 * u; ctx.strokeStyle = 'rgba(255, 255, 255, .55)';        // 30cm 거울 자리 (얇은 실선)
   ctx.beginPath(); ctx.arc(cx, cy, glassR() * k, 0, TAU); ctx.stroke();
-  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(60, 50, 40, .55)';
+  ctx.lineWidth = 1.2 * u; ctx.strokeStyle = 'rgba(60, 50, 40, .55)';
   ctx.beginPath(); ctx.arc(cx, cy, glassR() * k, 0, TAU); ctx.stroke();
-  ctx.setLineDash([7, 6]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255, 255, 255, .8)';
+  ctx.setLineDash([7 * u, 6 * u]); ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(255, 255, 255, .8)';
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
-  ctx.lineWidth = 1.8; ctx.strokeStyle = 'rgba(60, 50, 40, .85)';
+  ctx.lineWidth = 1.8 * u; ctx.strokeStyle = 'rgba(60, 50, 40, .85)';
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.font = '700 13px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center';
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255, 255, 255, .75)'; ctx.fillStyle = 'rgba(60, 50, 40, .9)';
+  ctx.font = `700 ${13 * u}px "Noto Sans KR", sans-serif`; ctx.textAlign = 'center';
+  ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(255, 255, 255, .75)'; ctx.fillStyle = 'rgba(60, 50, 40, .9)';
   const t = `거울 보일 자리 ${state.hole}cm`;
-  ctx.strokeText(t, cx, cy + 5); ctx.fillText(t, cx, cy + 5);
+  ctx.strokeText(t, cx, cy + 5 * u); ctx.fillText(t, cx, cy + 5 * u);
   ctx.restore();
 }
 const holeNote = () => isMirror() ? el('p', { class: 'small hole-note' }, '점선 안쪽은 거울이 보일 자리예요. 실선은 30cm 거울이에요. 거울 바깥 모양은 9단계에서 자유롭게 오려요') : null;
@@ -271,7 +272,7 @@ function drawGuideOnly() {
 
 /* ===== 5. 터프팅 건 ===== */
 const gunStep = (() => {
-  let cur = 0, live = null, last = null, lastT = 0, buzzAt = 0, swap = 0, blink = 0, blinkCells = null, warned = false, gunPos = null;
+  let cur = 0, live = null, last = null, lastT = 0, buzzAt = 0, swap = 0, blink = 0, blinkCells = null, warned = false, gunPos = null, kept = null;
   let phase = 'shoot', flipT = -1, flipEnd = null;   // shoot: 뒷면에서 쏘기, front: 뒤집어서 앞면 확인
   function startSlots() {
     if (state.slots.length) return;
@@ -401,7 +402,7 @@ const gunStep = (() => {
     const pp = live.p, n = pp.length;
     if (n && Math.hypot(pp[n - 2] - x, pp[n - 1] - y) < 0.15) return false;
     pp.push(x, y);
-    const c = backLayer().getContext('2d'), k = geo.k * dpr;   // 쏘는 쪽은 뒷면
+    const c = backLayer().getContext('2d'), k = geo.k * lsc();   // 쏘는 쪽은 뒷면
     c.save(); clipArea(c, k);
     stampBackSegment(c, k, live, Math.max(0, pp.length / 2 - 2));
     c.restore();
@@ -413,6 +414,7 @@ const gunStep = (() => {
     leave() { gunSound.stop(); saveDraft(); },
     down(e, p) {
       if (live || phase !== 'shoot' || flipT >= 0) return;
+      kept = { shave: state.shave, cut: state.cut, outer: state.outer };   // 두 손가락으로 바뀌면 되돌릴 것
       live = { s: cur, p: [] }; state.strokes.push(live); state.shave = null; state.cut = null; state.outer = null;   // 털이 바뀌면 길이 조절과 오리기는 다시
       gunPos = p; last = p; lastT = performance.now();
       gunSound.start(); buzz(20);
@@ -430,6 +432,12 @@ const gunStep = (() => {
       if (!live) return;
       if (live.p.length < 2) state.strokes.pop();
       live = null; gunPos = null; gunSound.stop(); saveDraft(); show();
+    },
+    cancel() {   // 두 번째 손가락이 닿음: 방금 쏜 한 줄은 없던 일로
+      if (!live) return;
+      if (state.strokes[state.strokes.length - 1] === live) state.strokes.pop();
+      if (kept) Object.assign(state, kept);
+      live = null; gunPos = null; kept = null; gunSound.stop(); yarnDirty = backDirty = true;
     },
     draw(dt) {
       const back = () => { drawBoard({ guide: 0.32 }); drawSketch(0.45); ctx.drawImage(backLayer(), geo.ox, geo.oy, geo.B, geo.B); drawHoleMark(); };
@@ -452,22 +460,24 @@ const gunStep = (() => {
         }
       }
       if (gunPos) {           // 손가락 위 터프팅 건
-        const x = gunPos.x, y = gunPos.y - 26, hex = YARN[state.slots[cur]].hex;
-        ctx.save(); ctx.translate(x, y); ctx.rotate(-0.25 + Math.sin(time * 60) * 0.03);
+        const hex = YARN[state.slots[cur]].hex;
+        ctx.save(); ctx.translate(gunPos.x, gunPos.y); ctx.scale(zu(), zu()); ctx.translate(0, -26);   // 확대해도 손가락 크기 그대로
+        ctx.rotate(-0.25 + Math.sin(time * 60) * 0.03);
         ctx.fillStyle = '#4b4640'; ctx.beginPath(); ctx.roundRect(-9, -46, 18, 40, 5); ctx.fill();
         ctx.fillStyle = '#6b655e'; ctx.fillRect(-3, -8, 6, 14);
         ctx.strokeStyle = hex; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -46); ctx.quadraticCurveTo(18, -70, 6, -90); ctx.stroke();
         ctx.restore();
       }
-      if (swap > 0) {         // 실 갈아 끼우기
+      if (swap > 0) {         // 실 갈아 끼우기 (화면 오른쪽 위, 확대와 상관없이)
         swap = Math.max(0, swap - dt * 1.6);
+        ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const hex = YARN[state.slots[cur]].hex, r = 26 + (1 - swap) * 6;
         ctx.globalAlpha = Math.min(1, swap * 2);
         ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(W - 44, 44, r + 8, 0, TAU); ctx.fill();
         ctx.fillStyle = hex; ctx.beginPath(); ctx.arc(W - 44, 44, r, 0, TAU); ctx.fill();
         ctx.strokeStyle = shade(hex, -0.3); ctx.lineWidth = 2;
         for (let t = 0; t < 4; t++) { ctx.beginPath(); ctx.arc(W - 44, 44, r * (0.3 + t * 0.2), swap * 8 + t, swap * 8 + t + 2.4); ctx.stroke(); }
-        ctx.globalAlpha = 1;
+        ctx.restore();
       }
     }
   };
@@ -521,7 +531,10 @@ const steps = [
     down(e, p) { (isMirror() ? cutStep : frameStep).down(e, p); },
     move(e, p) { (isMirror() ? cutStep : frameStep).move(e, p); },
     up(e, p) { (isMirror() ? cutStep : frameStep).up(e, p); },
-    draw(dt) { (isMirror() ? cutStep : frameStep).draw(dt); }
+    draw(dt) { (isMirror() ? cutStep : frameStep).draw(dt); },
+    canZoom() { return isMirror() && cutStep.canZoom(); },   // 거울 오리는 동안만 확대
+    cancel() { if (isMirror()) cutStep.cancel(); },
+    sharpen() { if (isMirror()) cutStep.sharpen(); }
   },
   doneStep
 ];
@@ -532,6 +545,7 @@ function go(n) {
   closeSheet();
   state.step = clamp(n, 1, steps.length);
   if (state.step > 1 && !state.product) state.step = 1;
+  resetZoom();   // 단계가 바뀌면 전체 보기로
   $('stepName').textContent = STEP_NAMES[state.step - 1];
   $('stepNo').textContent = `${state.step}/10`;
   layout();
