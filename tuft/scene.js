@@ -150,6 +150,7 @@ const sketchStep = (() => {
     },
     leave() { pen = null; erasing = null; saveDraft(); },
     canZoom() { return true; },
+    aim() { return true; },   // 건 끝 띄우기·손떨림 보정 (aim.js)
     down(e, p) {
       if (pen || erasing) return;
       const cm = toCm(p), N = boardN();

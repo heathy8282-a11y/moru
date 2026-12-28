@@ -615,6 +615,7 @@ const gunStep = (() => {
   return {
     enter() { ensureGuide(); startSlots(); cur = clamp(cur, 0, state.slots.length - 1); warned = false; phase = 'shoot'; flipT = -1; show(); },
     leave() { pauseFill(); job = null; gunSound.stop(); saveDraft(); },
+    aim() { return phase === 'shoot' && flipT < 0; },   // 건 끝 띄우기·손떨림 보정 (aim.js)
     down(e, p) {
       if (live || holding || phase !== 'shoot' || flipT >= 0) return;
       if (tool === 'fill') {
@@ -695,7 +696,7 @@ const gunStep = (() => {
       if (gunPos && tool === 'pull' && live) drawTongs(gunPos);
       else if (gunPos) {           // 손가락 위 터프팅 건
         const hex = YARN[state.slots[cur]].hex;
-        ctx.save(); ctx.translate(gunPos.x, gunPos.y); ctx.scale(zu(), zu()); ctx.translate(0, -26);   // 확대해도 손가락 크기 그대로
+        ctx.save(); ctx.translate(gunPos.x, gunPos.y); ctx.scale(zu(), zu()); ctx.translate(0, aimLifted() ? -6 : -26);   // 확대해도 손가락 크기 그대로. 건 끝을 띄웠으면 노즐 끝이 쏘는 자리
         ctx.rotate(-0.25 + Math.sin(time * 60) * 0.03);
         ctx.fillStyle = '#4b4640'; ctx.beginPath(); ctx.roundRect(-9, -46, 18, 40, 5); ctx.fill();
         ctx.fillStyle = '#6b655e'; ctx.fillRect(-3, -8, 6, 14);
@@ -767,6 +768,7 @@ const steps = [
     up(e, p) { (isMirror() ? cutStep : frameStep).up(e, p); },
     draw(dt) { (isMirror() ? cutStep : frameStep).draw(dt); },
     canZoom() { return isMirror() && cutStep.canZoom(); },   // 거울 오리는 동안만 확대
+    aim() { return isMirror() && cutStep.aim(); },           // 거울 오리는 동안만 건 끝 띄우기·손떨림 보정
     cancel() { if (isMirror()) cutStep.cancel(); },
     sharpen() { if (isMirror()) cutStep.sharpen(); }
   },

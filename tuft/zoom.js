@@ -56,6 +56,7 @@ function resetZoom() {
   if (pend) clearTimeout(pend.timer);
   if (held) clearTimeout(held.timer);
   pend = held = gest = null; mode = 'idle'; workId = null;
+  aimReset();
 }
 
 /* ----- 손가락 입력 ----- */
@@ -64,7 +65,13 @@ const pointers = new Map(), direct = new Set();
 let mode = 'idle', workId = null, pend = null, held = null, gest = null, spaceDown = false, panLast = null;
 const curStep = () => steps[state.step - 1];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-function send(kind, e, p) { const s = curStep(); if (s[kind]) s[kind](e, toWorld(p)); }
+// 화면 좌표는 따라 그리기 도우미(aim.js: 건 끝 띄우기, 손떨림 보정)를 거쳐 단계로 감
+function send(kind, e, p) {
+  const s = curStep(), pts = aimFilter(kind, e, p);
+  if (kind === 'up') { for (let i = 0; i < pts.length - 1; i++) if (s.move) s.move(e, toWorld(pts[i])); }
+  const last = pts[pts.length - 1];
+  if (s[kind]) s[kind](e, toWorld(last));
+}
 const holdMs = () => zoomed() && dblTapOk() ? TAP_HOLD_MS : HOLD_MS;
 const dblTapOk = () => state.step !== 6;   // 펀치니들은 같은 자리를 콕콕 찍는 게 작업이라 두 번 탭은 안 씀
 
@@ -85,7 +92,7 @@ function flushHeld() {             // 기다리던 탭이 두 번 탭이 아니�
 }
 function cancelWork(e, p) {        // 두 번째 손가락이 닿음: 방금 시작한 한 줄을 없던 일로
   const s = curStep();
-  if (s.cancel) s.cancel();
+  if (s.cancel) { s.cancel(); aimReset(); }
   else send('up', e, p);
   workId = null;
 }
@@ -267,6 +274,7 @@ function drawZoomed(s, dt) {
   s.draw(dt);
   zoom.drawZ = 1;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (mode === 'work' || aim.hint > 0) drawAim(dt);
   if (on && zoomed()) drawMap();
   if (on) settleSharp();
   zoomUi();

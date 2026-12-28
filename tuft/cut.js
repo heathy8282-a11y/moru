@@ -287,7 +287,8 @@ const cutStep = (() => {
       grabbed = null; phase = keep; rebuild(keep); hook = h;
     },
     leave() { saveDraft(); },
-    canZoom: () => cutting(),   // 가위로 오리는 동안만 확대 (받침판·거울 붙이기는 전체 화면)
+    canZoom: () => cutting(),
+    aim: () => cutting(),       // 건 끝 띄우기·손떨림 보정 (aim.js)   // 가위로 오리는 동안만 확대 (받침판·거울 붙이기는 전체 화면)
     sharpen() {                 // 확대 배율에 맞춰 오리기 그림을 선명하게 다시 만듦
       if (!cutting()) return;
       rebuild(phase);

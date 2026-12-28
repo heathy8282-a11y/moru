@@ -28,6 +28,7 @@ $('sound').addEventListener('click', () => {
   wakeAudio();
   if (soundOn) tone(660, 880, 0.1, 0.2); else gunSound.stop();
 });
+$('aimSet').addEventListener('click', () => { wakeAudio(); openAimSettings(); });
 $('sheetClose').addEventListener('click', closeSheet);
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
