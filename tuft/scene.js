@@ -89,16 +89,10 @@ const fabricStep = (() => {
         ctx.beginPath(); ctx.arc(p.x, p.y, 10 + p.t * 60, 0, TAU); ctx.stroke();
       }
       pops = pops.filter(p => p.t < 0.35);
-      if (N && isMirror() && done === 8) drawBoardMarks();
+      if (N && isMirror() && done === 8) drawHoleMark(0.6);
     }
   };
 })();
-function drawBoardMarks() {   // 거울 자리 점선만 (원단 걸기 마지막에 살짝)
-  const { k, ox, oy, B } = geo, m = product();
-  ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(70, 60, 50, .35)';
-  ctx.beginPath(); ctx.arc(ox + B / 2, oy + B / 2, m.glass / 2 * k, 0, TAU); ctx.stroke();
-  ctx.setLineDash([]);
-}
 
 /* ----- 4. 스케치: 비친 색 덩어리를 따라 펜으로 선 긋기 (선택) ----- */
 const sketchStep = (() => {
@@ -110,7 +104,7 @@ const sketchStep = (() => {
     setMsg(state.guide
       ? '비친 모양의 경계를 따라 펜으로 선을 그어요. 그은 선은 쏠 때 밑그림으로 보여요'
       : '원단에 펜으로 쏘고 싶은 모양을 그려요. 그은 선은 쏠 때 밑그림으로 보여요');
-    setExtra(el('p', { class: 'small' }, '안 그려도 괜찮아요. 실물 모양에는 영향이 없어요'));
+    setExtra(holeNote(), el('p', { class: 'small' }, '안 그려도 괜찮아요. 실물 모양에는 영향이 없어요'));
     setActions([
       { label: '되돌리기', kind: 'light', disabled: !state.sketch.length, on: () => { state.sketch.pop(); tone(500, 300, 0.08, 0.1); saveDraft(); show(); } },
       { label: state.sketch.length ? '다 그렸어요' : '건너뛰기', on: () => go(5) }
@@ -145,6 +139,7 @@ const sketchStep = (() => {
     draw() {
       drawBoard({ guide: 0.45 });
       drawSketch(1);
+      drawHoleMark();
       if (pen) {   // 펜
         ctx.save(); ctx.translate(pen.x, pen.y); ctx.rotate(0.5);
         ctx.fillStyle = '#3c4a66'; ctx.beginPath(); ctx.roundRect(-5, -62, 10, 50, 3); ctx.fill();

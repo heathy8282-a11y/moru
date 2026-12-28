@@ -56,20 +56,34 @@ function drawBoard(opts = {}) {
     ctx.globalAlpha = 1;
   }
   if (isMirror()) {
-    const m = product(), cx = ox + B / 2, cy = oy + B / 2;
-    ctx.fillStyle = 'rgba(120, 140, 150, .18)';
-    ctx.beginPath(); ctx.arc(cx, cy, m.glass / 2 * k, 0, TAU); ctx.fill();
-    ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(70, 60, 50, .55)';
-    ctx.beginPath(); ctx.arc(cx, cy, m.glass / 2 * k, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(70, 60, 50, .3)';
-    ctx.beginPath(); ctx.arc(cx, cy, (m.glass / 2 + m.rim) * k, 0, TAU); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, m.maxOuter / 2 * k, 0, TAU); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(70, 60, 50, .6)'; ctx.font = '600 13px "Noto Sans KR", sans-serif';
-    ctx.textAlign = 'center'; ctx.fillText('거울 자리 20cm', cx, cy + 5); ctx.textAlign = 'left';
+    const cx = ox + B / 2, cy = oy + B / 2;
+    ctx.fillStyle = 'rgba(60, 45, 30, .08)';                 // 30cm 원 바깥은 쏘지 않는 곳
+    ctx.beginPath(); ctx.rect(ox, oy, B, B); ctx.arc(cx, cy, outerR() * k, 0, TAU, true); ctx.fill();
+    ctx.fillStyle = 'rgba(120, 140, 150, .16)';              // 거울이 보일 자리
+    ctx.beginPath(); ctx.arc(cx, cy, holeR() * k, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(70, 60, 50, .35)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, outerR() * k, 0, TAU); ctx.stroke();
+    drawHoleMark();
   }
 }
+// 거울: 가운데 "거울이 보일 자리" 점선 원 (털 위에도 보이게 따로 그림)
+function drawHoleMark(alpha = 1) {
+  if (!isMirror()) return;
+  const { k, ox, oy, B } = geo, cx = ox + B / 2, cy = oy + B / 2, r = holeR() * k;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.setLineDash([7, 6]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255, 255, 255, .8)';
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
+  ctx.lineWidth = 1.8; ctx.strokeStyle = 'rgba(60, 50, 40, .85)';
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = '700 13px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255, 255, 255, .75)'; ctx.fillStyle = 'rgba(60, 50, 40, .9)';
+  const t = `거울 보일 자리 ${state.hole}cm`;
+  ctx.strokeText(t, cx, cy + 5); ctx.fillText(t, cx, cy + 5);
+  ctx.restore();
+}
+const holeNote = () => isMirror() ? el('p', { class: 'small hole-note' }, '점선 안쪽은 거울이 보일 자리예요. 9단계에서 점선을 따라 오려 내요') : null;
 
 /* ===== 1. 만들 것 고르기 ===== */
 const chooseStep = {
@@ -87,7 +101,7 @@ const chooseStep = {
       const had = state.strokes.length || state.guide;
       state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.dots = []; state.punch = false; state.sketch = [];
       if (photoImg) fitPhoto(photoImg);
-      if (had) setMsg('작업판 크기가 달라져서 쏜 털은 비웠어요');
+      if (had) setMsg('작업판 모양이 달라져서 쏜 털은 비웠어요');
     }
     tone(660, 990, 0.12, 0.2); buzz(10);
     layout(); this.enter();
@@ -103,9 +117,35 @@ chooseStep.refresh = () => {
   for (const b of document.querySelectorAll('#choose [data-product]')) b.setAttribute('aria-pressed', String(state.product === b.dataset.product));
   if (!state.product) setMsg('무엇을 만들까요? 만들기 체험은 무료이고, 주문할 때만 결제해요');
   else setMsg(`${product().name} · 기본 ${won(CONFIG.price[state.product])} (실 ${CONFIG.baseColors}색 포함)`);
-  setExtra();
+  $('holePreview').hidden = !isMirror();
+  setExtra(isMirror() ? holePicker() : null);
+  if (isMirror()) setHole(state.hole, true);
   setActions([{ label: '이걸로 만들기', disabled: !state.product, on: () => go(2) }]);
 };
+
+// 거울: 보일 거울 크기(가운데 구멍 지름) 고르기. 막대와 −/+ 버튼, 1cm씩
+function setHole(v, quiet = false) {
+  const lim = holeLimits(), d = clamp(Math.round(v), lim.min, lim.max);
+  if (d !== state.hole) { state.hole = d; state.cut = null; saveDraft(); if (!quiet) { tone(500 + d * 20, 500 + d * 20, 0.05, 0.1); buzz(5); } }
+  const r = d * 2;   // 미리보기: 1cm = 4칸, 거울 30cm = 반지름 60
+  $('holeGlass').setAttribute('r', r); $('holeLine').setAttribute('r', r);
+  $('holeText').textContent = `${d}cm`;
+  const range = $('holeRange'), out = $('holeOut');
+  if (range && +range.value !== d) range.value = d;
+  if (out) out.textContent = `보일 거울 지름 ${d}cm · 둘레 터프팅 ${(product().glass - d) / 2}cm`;
+}
+function holePicker() {
+  const lim = holeLimits();
+  const range = el('input', { type: 'range', id: 'holeRange', min: lim.min, max: lim.max, step: 1, value: state.hole, 'aria-label': '보일 거울 지름(cm)' });
+  range.addEventListener('input', () => setHole(+range.value));
+  return el('div', {},
+    el('output', { id: 'holeOut', for: 'holeRange' }),
+    el('div', { class: 'size-pick' },
+      el('button', { type: 'button', class: 'round', 'aria-label': '1cm 작게', on: () => setHole(state.hole - 1) }, '−'),
+      range,
+      el('button', { type: 'button', class: 'round', 'aria-label': '1cm 크게', on: () => setHole(state.hole + 1) }, '+')),
+    el('p', { class: 'small' }, `${lim.min}~${lim.max}cm 사이에서 골라요. 거울 둘레로 터프팅이 ${product().rim}cm 넘게 남아요`));
+}
 
 /* ===== 자리만 있는 단계 (다음 차례에 만들 것) ===== */
 /* ===== 3. 사진 넣기 → 빔프로젝터 ===== */
@@ -126,7 +166,7 @@ const photoStep = (() => {
   function show() {
     if (!state.hasPhoto || !photoImg) {
       setMsg('직접 찍었거나 사용 권리가 있는 사진만 올려 주세요. 연예인이나 캐릭터 사진은 제작할 수 없어요.');
-      setExtra(el('p', { class: 'small' }, '사진은 이 휴대폰 안에서만 쓰여요. 주문하지 않으면 공방으로 보내지 않아요.'));
+      setExtra(holeNote(), el('p', { class: 'small' }, '사진은 이 휴대폰 안에서만 쓰여요. 주문하지 않으면 공방으로 보내지 않아요.'));
       setActions([
         { label: '사진 없이 그리기', kind: 'light', on: () => { state.guide = null; go(4); } },
         { label: busy ? '사진 여는 중…' : '사진 올리기', disabled: busy, on: () => $('file').click() }
@@ -134,7 +174,7 @@ const photoStep = (() => {
       return;
     }
     setMsg('한 손가락으로 옮기고, 두 손가락으로 크기를 바꿔요. 털로 쏘기 좋게 색 덩어리로 바꿔 보여 줘요');
-    setExtra(colorChips());
+    setExtra(colorChips(), holeNote());
     setActions([
       { label: '다른 사진', kind: 'light', on: () => $('file').click() },
       { label: '이 밑그림으로', on: () => go(4) }
@@ -210,6 +250,7 @@ const photoStep = (() => {
         drawGuideOnly();
         ctx.globalAlpha = 1;
       }
+      drawHoleMark();
     }
   };
 })();
@@ -264,7 +305,7 @@ const gunStep = (() => {
   function show(msg) {
     if (phase === 'front') {
       setMsg(msg || '앞면이에요! 뒷면에서 쏜 실이 이렇게 복슬한 털로 올라왔어요');
-      setExtra(el('p', { class: 'small' }, '더 쏘고 싶으면 다시 뒤집어서 이어 쏠 수 있어요'));
+      setExtra(el('p', { class: 'small' }, '더 쏘고 싶으면 다시 뒤집어서 이어 쏠 수 있어요'), holeNote());
       setActions([
         { label: '더 쏘기', kind: 'light', on: () => startFlip(() => { phase = 'shoot'; show('다시 뒷면이에요. 이어서 쏴요'); }) },
         { label: '다시 뒤집어서 다음으로', on: () => startFlip(() => { chime([523, 659, 784]); go(6); }) }
@@ -272,7 +313,7 @@ const gunStep = (() => {
       return;
     }
     setMsg(msg || '지금 보이는 쪽은 원단 뒷면이에요. 실을 고르고 꾹 누른 채 움직이면 실이 박혀요. 털은 반대쪽 앞면으로 올라와요');
-    setExtra(threadBar(), priceLine());
+    setExtra(threadBar(), priceLine(), holeNote());
     setActions([
       { label: '되돌리기', kind: 'light', disabled: !state.strokes.length, on: undo },
       { label: '뒤집어서 확인하기', on: finish }
@@ -321,7 +362,7 @@ const gunStep = (() => {
     const N = boardN(), g = computeGrid(), out = [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       if (g[j * N + i] >= 0) continue;
-      if (isMirror() ? inRim(i, j) : true) out.push(j * N + i);
+      if (mustFill(i, j)) out.push(j * N + i);
     }
     return out;
   }
@@ -329,7 +370,7 @@ const gunStep = (() => {
     const empty = emptyNeeded();
     if (empty.length && isMirror()) {
       blinkCells = empty; blink = 2.2; buzz([20, 60, 20]); tone(300, 240, 0.2, 0.15, 'triangle');
-      show(`거울 둘레 ${product().rim}cm는 다 채워야 해요. 빈 곳 ${empty.length}칸이 깜빡여요`);
+      show(`점선 바로 안쪽부터 바깥 둘레까지는 다 채워야 오린 가장자리에도 털이 있어요. 빈 곳 ${empty.length}칸이 깜빡여요`);
       return;
     }
     if (empty.length && !warned) {
@@ -387,8 +428,8 @@ const gunStep = (() => {
       live = null; gunPos = null; gunSound.stop(); saveDraft(); show();
     },
     draw(dt) {
-      const back = () => { drawBoard({ guide: 0.32 }); drawSketch(0.45); ctx.drawImage(backLayer(), geo.ox, geo.oy, geo.B, geo.B); };
-      const front = () => { drawBoard({}); ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B); };
+      const back = () => { drawBoard({ guide: 0.32 }); drawSketch(0.45); ctx.drawImage(backLayer(), geo.ox, geo.oy, geo.B, geo.B); drawHoleMark(); };
+      const front = () => { drawBoard({}); ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B); drawHoleMark(); };
       if (flipT >= 0) {   // 원단 뒤집는 중
         flipT = Math.min(1, flipT + dt * 1.4);
         ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);

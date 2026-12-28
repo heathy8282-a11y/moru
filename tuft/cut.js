@@ -1,47 +1,43 @@
 'use strict';
-/* ===== 9. 마감: 거울 바깥 오려 내기 → 받침판 → 거울 끼우기 → 벽걸이 고리 ===== */
-/* 바깥 모양은 가운데에서 잰 반지름 360개(1도마다)로 기록함: state.cut[각도] = cm
-   이렇게 하면 가는 목이나 떨어진 조각이 생길 수 없음 */
+/* ===== 9. 마감(거울): 가운데 오려 내기 → 바깥 30cm 정리 → 거울 위에 붙이기 → 벽걸이 고리 ===== */
+/* 가운데 구멍 모양은 판 가운데에서 잰 반지름 360개(1도마다)로 기록함: state.cut[각도] = cm
+   이렇게 하면 구멍이 둘로 갈라지거나 떨어진 조각이 생길 수 없음 */
 const CUT_N = 360;
-const rimR = () => product().glass / 2 + product().rim;     // 이보다 안쪽은 못 오림 (거울 둘레 3cm)
-const maxR = () => product().maxOuter / 2;                   // 바깥 최대 지름 40cm
+const HOLE_SLOPE = 0.07;     // 1도마다 반지름이 바뀔 수 있는 최대 폭(cm). 이보다 급하면 뾰족하거나 가는 곳이라 깎음
+const holeLo = () => Math.max(holeLimits().min / 2, holeR() - product().wobble);   // 가위가 갈 수 있는 가장 안쪽
+const holeHi = () => Math.min(holeLimits().max / 2, holeR() + product().wobble);   // 가장 바깥쪽 (둘레 터프팅 3cm는 남김)
 const binOf = (x, y) => {                                    // cm 좌표 → 각도 칸
   const c = boardN() / 2;
   return ((Math.floor((Math.atan2(y - c, x - c) + Math.PI) / TAU * CUT_N) % CUT_N) + CUT_N) % CUT_N;
 };
 const binAngle = b => (b + 0.5) / CUT_N * TAU - Math.PI;
 
-// 각도마다 털이 이어진 끝까지의 거리
-function yarnEdge(grid) {
-  // 거울 둘레 3cm는 늘 채워져 있으니 그 안쪽 끝에서부터 잼 (거울 자리 바로 옆 칸은 비어 있을 수 있음)
-  const N = boardN(), c = N / 2, out = new Float32Array(CUT_N), start = rimR() - 0.5;
-  for (let b = 0; b < CUT_N; b++) {
-    const a = binAngle(b), dx = Math.cos(a), dy = Math.sin(a);
-    let last = rimR();
-    for (let r = start; r <= maxR(); r += 0.2) {
-      const i = Math.floor(c + dx * r), j = Math.floor(c + dy * r);
-      if (i < 0 || j < 0 || i >= N || j >= N || grid[j * N + i] < 0) break;
-      last = r;
-    }
-    out[b] = Math.min(maxR(), last + 0.3);
-  }
-  return out;
-}
-// 이웃 각도보다 갑자기 튀어나온 곳(뾰족한 끝, 가는 조각)을 깎음. 1도마다 0.3cm까지만 달라질 수 있음
-function limitSlope(r, s = 0.3) {
+// 이웃 각도보다 갑자기 커진 곳을 깎음 (한쪽 방향)
+function limitSlope(r, s) {
   for (let pass = 0; pass < 3; pass++) {
     for (let b = 0; b < CUT_N * 2; b++) { const i = b % CUT_N, p = (i + CUT_N - 1) % CUT_N; r[i] = Math.min(r[i], r[p] + s); }
     for (let b = CUT_N * 2; b >= 0; b--) { const i = b % CUT_N, n = (i + 1) % CUT_N; r[i] = Math.min(r[i], r[n] + s); }
   }
   return r;
 }
-// 최종 바깥선: 털 끝과 오린 선 중 안쪽, 그리고 뾰족한 곳은 깎음
-function edgeRadius(grid) {
-  const e = yarnEdge(grid);
-  if (state.cut) for (let b = 0; b < CUT_N; b++) e[b] = Math.min(e[b], state.cut[b]);
-  for (let b = 0; b < CUT_N; b++) e[b] = clamp(e[b], Math.min(rimR(), e[b]), maxR());
-  return limitSlope(e);
+// 손으로 오린 구멍 정리: 범위 안으로 넣고, 가늘게 파인 곳(털이 가늘어짐)과 뾰족하게 튀어나온 털 끝을 둘 다 깎음
+function smoothHole(r) {
+  for (let b = 0; b < CUT_N; b++) r[b] = clamp(r[b], holeLo(), holeHi());
+  limitSlope(r, HOLE_SLOPE);                       // 바깥으로 좁게 파인 홈
+  for (let b = 0; b < CUT_N; b++) r[b] = -r[b];
+  limitSlope(r, HOLE_SLOPE);                       // 안으로 뾰족하게 튀어나온 털
+  for (let b = 0; b < CUT_N; b++) r[b] = -r[b];
+  for (let pass = 0; pass < 2; pass++) {          // 손떨림 같은 잔 톱니만 살짝 고름 (큰 굴곡은 그대로)
+    const o = r.slice();
+    for (let b = 0; b < CUT_N; b++) r[b] = (o[(b + CUT_N - 2) % CUT_N] + o[(b + CUT_N - 1) % CUT_N] + o[b] + o[(b + 1) % CUT_N] + o[(b + 2) % CUT_N]) / 5;
+  }
+  return r;
 }
+// 지금 구멍 모양 (아직 안 오렸으면 고른 점선 원)
+function holeEdge() {
+  return state.cut ? Float32Array.from(state.cut) : new Float32Array(CUT_N).fill(holeR());
+}
+const insideHole = (x, y, e = holeEdge()) => Math.hypot(x - boardN() / 2, y - boardN() / 2) < e[binOf(x, y)];
 function edgePath(c, e, k, ox = 0, oy = 0) {
   const m = boardN() / 2;
   c.beginPath();
@@ -51,12 +47,21 @@ function edgePath(c, e, k, ox = 0, oy = 0) {
   }
   c.closePath();
 }
-const edgeDiameter = e => { let d = 0; for (let b = 0; b < CUT_N / 2; b++) d = Math.max(d, e[b] + e[b + CUT_N / 2]); return Math.round(d); };
+// 구멍 지름: 가운데를 지나는 지름 180개의 평균, 가장 넓은 곳, 가장 좁은 곳 (0.5cm 단위)
+function holeSize(e = holeEdge()) {
+  let sum = 0, max = 0, min = Infinity;
+  for (let b = 0; b < CUT_N / 2; b++) { const d = e[b] + e[b + CUT_N / 2]; sum += d; max = Math.max(max, d); min = Math.min(min, d); }
+  const half = v => Math.round(v * 2) / 2;
+  return { avg: half(sum / (CUT_N / 2)), max: half(max), min: half(min) };
+}
 
 const cutStep = (() => {
   let phase = 'cut', drawn = null, covered = 0, last = null, pos = null, travel = 0, warnAt = 0;
-  let boardCv = null, pieceCv = null, restCv = null, drop = 0, glass = null, grabbed = false, hook = false, glow = 0;
+  let boardCv = null, pieceCv = null, plugCv = null, scrapCv = null, drop = 0, mirrorIn = 0;
+  let piece = null, grabbed = null, hook = false, glow = 0, shine = -1;
   const center = () => ({ x: geo.ox + geo.B / 2, y: geo.oy + geo.B / 2 });
+  const HOME_S = 0.46;
+  const home = () => { const r = outerR() * geo.k * HOME_S; return { x: W - r - 8, y: H - r - 8 }; };
 
   function boardImage() {            // 털이 박힌 원단 전체 (오리기 전)
     const px = Math.ceil(geo.B * dpr), cv = document.createElement('canvas');
@@ -67,26 +72,27 @@ const cutStep = (() => {
     renderPile(pile, geo.k * dpr); c.drawImage(pile, 0, 0);
     return cv;
   }
+  const sizeText = () => { const s = holeSize(); return `구멍 지름 약 ${s.avg}cm (넓은 곳 ${s.max} · 좁은 곳 ${s.min}cm)`; };
+  const pctText = () => `오린 둘레 ${Math.round(covered / CUT_N * 100)}% · 점선에서 ${product().wobble}cm 안에서는 손 가는 대로 오려져요`;
   function show(msg) {
-    const size = phase === 'cut' ? '' : ` · 바깥 지름 약 ${edgeDiameter(edgeRadius(computeGrid()))}cm`;
     if (phase === 'cut') {
-      setMsg(msg || '가위를 대고 거울 둘레를 한 바퀴 빙 돌며 오려요. 거울에서 3cm 안쪽으로는 못 들어가요');
-      setExtra(el('p', { class: 'small', id: 'cutPct' }, `오린 둘레 ${Math.round(covered / CUT_N * 100)}% · 바깥은 지름 ${product().maxOuter}cm까지`));
+      setMsg(msg || '가위를 점선에 대고 가운데를 한 바퀴 빙 돌며 오려 내요. 손으로 오린 느낌이 그대로 남아요');
+      setExtra(el('p', { class: 'small', id: 'cutPct' }, pctText()));
       setActions([
         { label: '다시 오리기', kind: 'light', disabled: !covered, on: reset },
-        { label: '쏜 모양 그대로', on: () => { state.cut = null; finishCut(); } }
+        { label: '점선대로 깔끔하게', on: () => { state.cut = null; drawn = new Float32Array(CUT_N).fill(holeR()); covered = CUT_N; finishCut(); } }
       ]);
-    } else if (phase === 'glass' || phase === 'drop') {
-      setMsg(msg || '받침판에 붙였어요. 거울을 끌어다 가운데에 끼워요' + size);
-      setExtra();
+    } else if (phase === 'drop' || phase === 'place') {
+      setMsg(msg || '오린 터프팅을 끌어다 30cm 거울 위에 딱 맞춰 붙여요');
+      setExtra(el('p', { class: 'small' }, sizeText()));
       setActions([{ label: '다시 오리기', kind: 'light', on: reset }]);
     } else if (phase === 'hook') {
       setMsg(msg || '위쪽 점선을 눌러 벽걸이 고리를 달아요');
-      setExtra();
+      setExtra(el('p', { class: 'small' }, sizeText()));
       setActions([{ label: '다시 오리기', kind: 'light', on: reset }]);
     } else {
-      setMsg(msg || '거울 완성! 벽에 걸어 볼까요?' + size);
-      setExtra();
+      setMsg(msg || '거울 완성! 벽에 걸어 볼까요?');
+      setExtra(el('p', { class: 'small' }, sizeText()));
       setActions([
         { label: '다시 오리기', kind: 'light', on: reset },
         { label: '완성 보기', on: () => go(10) }
@@ -95,17 +101,20 @@ const cutStep = (() => {
   }
   function reset() {
     state.cut = null; phase = 'cut'; drawn = new Float32Array(CUT_N).fill(NaN); covered = 0;
-    hook = false; glass = null; pieceCv = restCv = null; saveDraft();
+    hook = false; piece = null; grabbed = null; shine = -1; pieceCv = plugCv = scrapCv = null; saveDraft();
     tone(500, 300, 0.1, 0.12); show();
   }
   function setBin(b, r) { if (Number.isNaN(drawn[b])) covered++; drawn[b] = r; }
+  function warn(text) {
+    const now = performance.now();
+    if (now < warnAt) return;
+    warnAt = now + 700; buzz([10, 40, 10]); tone(260, 220, 0.12, 0.12, 'triangle'); show(text);
+  }
   function cutAt(p) {
-    const m = boardN() / 2, cm = toCm(p), dx = cm.x - m, dy = cm.y - m, r0 = Math.hypot(dx, dy);
-    const r = clamp(r0, rimR(), maxR()), b = binOf(cm.x, cm.y), now = performance.now();
-    if ((r0 < rimR() - 0.4 || r0 > maxR() + 0.6) && now > warnAt) {
-      warnAt = now + 700; buzz([10, 40, 10]); tone(260, 220, 0.12, 0.12, 'triangle');
-      show(r0 < rimR() ? '거울 둘레 3cm는 남겨야 해서 더 안쪽으로는 못 오려요' : `바깥은 지름 ${product().maxOuter}cm까지만 돼요`);
-    }
+    const m = boardN() / 2, cm = toCm(p), r0 = Math.hypot(cm.x - m, cm.y - m);
+    const lo = holeLo(), hi = holeHi(), r = clamp(r0, lo, hi), b = binOf(cm.x, cm.y);
+    if (r0 < lo - 0.4) warn(lo <= holeLimits().min / 2 + 0.01 ? `구멍은 지름 ${holeLimits().min}cm보다 작게 못 오려요` : `점선에서 ${product().wobble}cm보다 안쪽으로는 못 들어가요`);
+    else if (r0 > hi + 0.4) warn(hi >= holeLimits().max / 2 - 0.01 ? `거울 둘레 터프팅 ${product().rim}cm는 남겨야 해서 더 바깥으로는 못 오려요` : `점선에서 ${product().wobble}cm보다 바깥으로는 못 나가요`);
     if (last) {
       let d = b - last.b;
       if (d > CUT_N / 2) d -= CUT_N;
@@ -118,49 +127,67 @@ const cutStep = (() => {
     setBin(b, r);
     last = { b, r, p };
     const pct = $('cutPct');
-    if (pct) pct.textContent = `오린 둘레 ${Math.round(covered / CUT_N * 100)}% · 바깥은 지름 ${product().maxOuter}cm까지`;
+    if (pct) pct.textContent = pctText();
     if (travel > geo.k * 1.2) { travel = 0; snipSound(); buzz(6); }
     if (covered >= CUT_N) finishCut();
   }
-  function finishCut(quiet = false) {
-    if (drawn && covered >= CUT_N) state.cut = Array.from(limitSlope(Float32Array.from(drawn)), r => Math.round(r * 10) / 10);
-    pos = null; last = null;
-    const px = Math.ceil(geo.B * dpr), e = edgeRadius(computeGrid());
+  // 그림 만들기: 붙일 터프팅(구멍 뚫린 30cm 원), 떨어질 가운데 조각, 정리될 바깥 원단
+  function buildPieces() {
+    const px = Math.ceil(geo.B * dpr), kk = geo.k * dpr, e = holeEdge(), m = boardN() / 2 * kk;
     pieceCv = renderProduct(px, { glass: false });
-    restCv = boardImage();
-    const rc = restCv.getContext('2d');
-    rc.globalCompositeOperation = 'destination-out';
-    edgePath(rc, e, geo.k * dpr); rc.fill();
-    rc.globalCompositeOperation = 'source-over';
-    // 가운데 거울 자리 원단도 오려서 같이 떨어짐
-    phase = 'drop'; drop = 0; hook = false;
-    glass = { x: W - 54, y: H - 54, home: true };
+    const whole = boardImage();
+    plugCv = document.createElement('canvas'); plugCv.width = plugCv.height = px;
+    const pc = plugCv.getContext('2d');
+    edgePath(pc, e, kk); pc.clip(); pc.drawImage(whole, 0, 0);
+    scrapCv = whole;
+    const sc = scrapCv.getContext('2d');
+    sc.globalCompositeOperation = 'destination-out';
+    sc.beginPath(); sc.arc(m, m, outerR() * kk, 0, TAU); sc.fill();
+    sc.globalCompositeOperation = 'source-over';
+  }
+  function finishCut(quiet = false) {
+    if (drawn && covered >= CUT_N) state.cut = Array.from(smoothHole(Float32Array.from(drawn)), r => Math.round(r * 10) / 10);
+    pos = null; last = null;
+    buildPieces();
+    phase = 'drop'; drop = 0; mirrorIn = 0; hook = false; shine = -1;
+    piece = { ...center(), s: 1, home: false };
     if (quiet) return;
-    chime([523, 659, 784]); buzz(20); saveDraft(); show('싹둑! 바깥 원단을 떼어 내고 받침판에 붙여요');
+    chime([523, 659, 784]); buzz(20); saveDraft();
+    show('싹둑! 가운데가 쏙 빠지고, 바깥 둘레는 30cm 원에 맞춰 정리했어요');
   }
-  function enterGlass() {
-    phase = 'glass'; show();
+  function snap() {
+    const c = center();
+    piece.x = c.x; piece.y = c.y; piece.s = 1; piece.home = false; glow = 1; shine = 0;
+    tone(320, 160, 0.12, 0.25, 'triangle'); tone(1400, 1800, 0.08, 0.12, 'sine', 0.12); buzz(30);
+    phase = 'hook'; show('착! 터프팅을 붙였더니 구멍으로 거울이 반짝 드러났어요. 위쪽 점선을 눌러 벽걸이 고리를 달아요');
   }
+  const hookPos = () => ({ x: center().x, y: center().y - (outerR() - 1.4) * geo.k });
   return {
     enter() {
-      drawn = new Float32Array(CUT_N).fill(NaN); covered = 0; last = null; pos = null;
-      if (state.cut) { finishCut(true); drop = 1; phase = 'glass'; show(); }
-      else { phase = 'cut'; show(); }
+      drawn = new Float32Array(CUT_N).fill(NaN); covered = 0; last = null; pos = null; grabbed = null;
       boardCv = null;
+      if (state.cut) { finishCut(true); drop = 1; mirrorIn = 1; phase = 'place'; piece = { ...home(), s: HOME_S, home: true }; show(); }
+      else { phase = 'cut'; show(); }
     },
     resize() {   // 화면 크기가 바뀌면 그림만 다시 만들고 하던 곳은 그대로
       boardCv = null;
       if (phase === 'cut') return;
-      const keep = phase === 'drop' ? 'glass' : phase, h = hook, g = glass;
-      finishCut(true); drop = 1; phase = keep; hook = h;
-      if (g && !g.home) glass = keep === 'glass' ? { x: clamp(g.x, 0, W), y: clamp(g.y, 0, H), home: false } : { ...center(), home: false };
+      const keep = phase === 'drop' ? 'place' : phase, h = hook;
+      buildPieces(); drop = 1; mirrorIn = 1; phase = keep; hook = h; grabbed = null;
+      piece = keep === 'place' ? { ...home(), s: HOME_S, home: true } : { ...center(), s: 1, home: false };
     },
     leave() { saveDraft(); },
     down(e, p) {
-      if (phase === 'cut') { pos = p; last = null; travel = 0; cutAt(p); return; }
-      if (phase === 'glass' && glass && Math.hypot(p.x - glass.x, p.y - glass.y) < product().glass / 2 * geo.k + 10) { grabbed = true; glass.home = false; tone(700, 760, 0.05, 0.1); return; }
+      if (phase === 'cut') {
+        const cm = toCm(p), m = boardN() / 2, r0 = Math.hypot(cm.x - m, cm.y - m);
+        if (Math.abs(r0 - holeR()) > product().wobble + 2) { warn('가위를 점선 가까이에 대고 오려요'); return; }
+        pos = p; last = null; travel = 0; cutAt(p); return;
+      }
+      if (phase === 'place' && piece && Math.hypot(p.x - piece.x, p.y - piece.y) < outerR() * geo.k * piece.s + 10) {
+        grabbed = { dx: piece.x - p.x, dy: piece.y - p.y }; piece.home = false; tone(700, 760, 0.05, 0.1); buzz(8); return;
+      }
       if (phase === 'hook') {
-        const e = edgeRadius(computeGrid()), hp = { x: center().x, y: center().y - (e[CUT_N / 4 * 3] - 1.2) * geo.k };
+        const hp = hookPos();
         if (Math.hypot(p.x - hp.x, p.y - hp.y) < 36) {
           hook = true; phase = 'done'; clickSound(); chime([659, 784, 1047]); buzz(20); show();
         } else show('위쪽 점선 동그라미를 눌러요');
@@ -168,18 +195,15 @@ const cutStep = (() => {
     },
     move(e, p) {
       if (phase === 'cut' && pos) { pos = p; cutAt(p); return; }
-      if (grabbed) { glass.x = p.x; glass.y = p.y; }
+      if (grabbed) { piece.x = p.x + grabbed.dx; piece.y = p.y + grabbed.dy; }
     },
     up() {
       if (phase === 'cut') { pos = null; last = null; if (covered < CUT_N) show(); return; }
       if (!grabbed) return;
-      grabbed = false;
+      grabbed = null;
       const c = center();
-      if (Math.hypot(glass.x - c.x, glass.y - c.y) < 2.5 * geo.k) {
-        glass.x = c.x; glass.y = c.y; glow = 1;
-        clickSound(); tone(1200, 1500, 0.05, 0.2, 'square', 0.06); buzz(30);
-        phase = 'hook'; show('딸깍! 거울이 쏙 들어갔어요. 위쪽 점선을 눌러 벽걸이 고리를 달아요');
-      } else show('조금 더 가운데로 끌어 와요');
+      if (Math.hypot(piece.x - c.x, piece.y - c.y) < 2.5 * geo.k) snap();
+      else show('거울 테두리에 맞춰 조금 더 가운데로 끌어 와요');
     },
     draw(dt) {
       const { ox, oy, B, k } = geo, c = center();
@@ -187,13 +211,11 @@ const cutStep = (() => {
         if (!boardCv) boardCv = boardImage();
         ctx.fillStyle = 'rgba(40, 28, 16, .18)'; ctx.fillRect(ox + 5, oy + 8, B, B);
         ctx.drawImage(boardCv, ox, oy, B, B);
-        // 오릴 수 있는 범위
-        ctx.setLineDash([5, 6]); ctx.lineWidth = 1.5;
-        ctx.strokeStyle = 'rgba(122, 46, 46, .55)';
-        ctx.beginPath(); ctx.arc(c.x, c.y, rimR() * k, 0, TAU); ctx.stroke();
-        ctx.strokeStyle = 'rgba(60, 50, 40, .35)';
-        ctx.beginPath(); ctx.arc(c.x, c.y, maxR() * k, 0, TAU); ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(70, 60, 50, .35)'; ctx.lineWidth = 1.5;          // 거울 30cm 둘레
+        ctx.beginPath(); ctx.arc(c.x, c.y, outerR() * k, 0, TAU); ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, .22)';                              // 가위가 갈 수 있는 띠
+        ctx.beginPath(); ctx.arc(c.x, c.y, holeHi() * k, 0, TAU); ctx.arc(c.x, c.y, holeLo() * k, 0, TAU, true); ctx.fill();
+        drawHoleMark();
         // 지금까지 오린 선
         ctx.strokeStyle = '#c8402f'; ctx.lineWidth = 3; ctx.lineCap = 'round';
         ctx.beginPath();
@@ -210,46 +232,68 @@ const cutStep = (() => {
         return;
       }
       ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);
-      const e = edgeRadius(computeGrid());
-      // 받침판
-      ctx.save(); ctx.translate(3, 5);
-      ctx.fillStyle = 'rgba(40, 28, 16, .2)'; edgePath(ctx, e, k, ox, oy); ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = '#d8bf96'; edgePath(ctx, e.map(r => r - 0.6), k, ox, oy); ctx.fill();
-      if (pieceCv) ctx.drawImage(pieceCv, ox, oy, B, B);
-      // 떼어 낸 원단이 떨어짐
-      if (drop < 1 && restCv) {
-        drop = Math.min(1, drop + dt * 0.9);
-        ctx.globalAlpha = 1 - drop;
-        ctx.drawImage(restCv, ox + drop * 20, oy + drop * drop * H * 0.6, B, B);
-        ctx.globalAlpha = 1;
-        if (drop >= 1 && phase === 'drop') enterGlass();
-      }
-      // 거울 자리 그림자 + 거울
-      const gr = product().glass / 2 * k;
-      if (phase !== 'drop') {
-        if (phase === 'glass') {
+      // 테이블 위 30cm 거울
+      if (phase !== 'drop' || drop > 0.6) {
+        mirrorIn = Math.min(1, mirrorIn + dt * 2);
+        ctx.globalAlpha = mirrorIn; drawGlass(ctx, c.x, c.y, outerR() * k); ctx.globalAlpha = 1;
+        if (phase === 'place') {
           ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(60, 50, 40, .5)'; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(c.x, c.y, gr, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+          ctx.beginPath(); ctx.arc(c.x, c.y, outerR() * k + 3, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
         }
-        const gs = glass && glass.home && !grabbed ? 0.45 : 1;
-        if (glass) drawGlass(ctx, glass.x, glass.y, gr * gs);
-        if (glow > 0) {
-          glow = Math.max(0, glow - dt * 1.5);
-          ctx.strokeStyle = `rgba(255, 255, 255, ${glow})`; ctx.lineWidth = 6;
-          ctx.beginPath(); ctx.arc(c.x, c.y, gr + (1 - glow) * 20, 0, TAU); ctx.stroke();
+      }
+      // 터프팅 조각: 놓인 자리로 살짝 들려 옮겨 감
+      if (piece) {
+        if (phase === 'place' && piece.home && !grabbed) {
+          const h = home(), t = Math.min(1, dt * 5);
+          piece.x = lerp(piece.x, h.x, t); piece.y = lerp(piece.y, h.y, t); piece.s = lerp(piece.s, HOME_S, t);
+        } else if (grabbed) piece.s = lerp(piece.s, 1, Math.min(1, dt * 8));
+        const s = piece.s, size = B * s, lifted = phase === 'place';
+        ctx.save();
+        ctx.shadowColor = 'rgba(40, 28, 16, .35)'; ctx.shadowBlur = lifted ? 18 : 6; ctx.shadowOffsetY = lifted ? 10 : 3;
+        if (pieceCv) ctx.drawImage(pieceCv, piece.x - size / 2, piece.y - size / 2, size, size);
+        ctx.restore();
+      }
+      // 가운데 조각은 떨어지고, 바깥 원단은 정리되어 사라짐
+      if (phase === 'drop') {
+        drop = Math.min(1, drop + dt * 0.8);
+        if (plugCv) {
+          ctx.globalAlpha = Math.max(0, 1 - drop * 1.2);
+          ctx.drawImage(plugCv, ox + drop * 14, oy + drop * drop * H * 0.7, B, B);
         }
+        if (scrapCv) {
+          const g = 1 + drop * 0.12;
+          ctx.globalAlpha = Math.max(0, 1 - drop * 1.6);
+          ctx.drawImage(scrapCv, c.x - B * g / 2, c.y - B * g / 2, B * g, B * g);
+        }
+        ctx.globalAlpha = 1;
+        if (drop >= 1) { phase = 'place'; piece.home = true; show(); }
+      }
+      // 붙인 뒤: 구멍으로 드러난 거울에 빛이 쓱 지나감
+      if (shine >= 0 && piece && !piece.home) {
+        shine = Math.min(1, shine + dt * 0.9);
+        ctx.save();
+        edgePath(ctx, holeEdge(), k, ox, oy); ctx.clip();
+        const x = ox + lerp(-0.3, 1.3, shine) * B, g = ctx.createLinearGradient(x - B * 0.15, oy, x + B * 0.15, oy + B * 0.3);
+        g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.65)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g; ctx.fillRect(ox, oy, B, B);
+        ctx.restore();
+        if (shine >= 1) shine = -1;
+      }
+      if (glow > 0) {
+        glow = Math.max(0, glow - dt * 1.5);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${glow})`; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(c.x, c.y, outerR() * k + (1 - glow) * 20, 0, TAU); ctx.stroke();
       }
       // 벽걸이 고리
-      const hy = c.y - (e[CUT_N / 4 * 3] - 1.2) * k;
+      const hp = hookPos();
       if (phase === 'hook') {
         ctx.setLineDash([4, 5]); ctx.strokeStyle = '#7A2E2E'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(c.x, hy, 14 + Math.sin(time * 5) * 2, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(hp.x, hp.y, 14 + Math.sin(time * 5) * 2, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       }
       if (hook) {
         ctx.strokeStyle = '#8a7a66'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(c.x, hy - 6, 8, Math.PI, 0); ctx.stroke();
-        ctx.fillStyle = '#6f6253'; ctx.beginPath(); ctx.roundRect(c.x - 10, hy - 6, 20, 8, 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(hp.x, hp.y - 6, 8, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = '#6f6253'; ctx.beginPath(); ctx.roundRect(hp.x - 10, hp.y - 6, 20, 8, 2); ctx.fill();
       }
     }
   };

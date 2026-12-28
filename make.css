@@ -53,6 +53,13 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .card small { color: var(--text-3); font-size: 12.5px; line-height: 1.4; }
 .card .price { margin-top: 4px; font-weight: 700; color: var(--wine); }
 .card:active { transform: scale(.98); }
+.hole-pick { grid-column: 1 / -1; margin: 0; text-align: center; }
+.hole-pick svg { display: block; width: min(56vw, 34vh, 220px); height: auto; margin: 0 auto; }
+.hole-pick figcaption { margin-top: 6px; color: var(--text-3); font-size: 12.5px; line-height: 1.4; }
+.size-pick { display: flex; align-items: center; gap: 10px; margin: 4px 0; }
+.size-pick input { flex: 1; min-width: 0; height: 44px; accent-color: var(--wine); }
+.size-pick .round { background: var(--card); font-size: 22px; font-weight: 700; }
+.size-pick output { display: block; text-align: center; font-weight: 700; font-size: 16px; }
 
 .panel {
   max-height: 48vh; overflow: auto; padding: 10px 16px calc(env(safe-area-inset-bottom) + 12px);
