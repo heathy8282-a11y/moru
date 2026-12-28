@@ -12,9 +12,10 @@
 const GUN_PHOTO = { src: '', tipX: 0, tipY: 0, width: 120, angle: 0 };
 
 const drawGun = (() => {
-  // 옆모습을 바늘이 왼쪽(-x)을 향하게 그린 뒤, 바늘이 아래(살짝 왼쪽)를 향하도록 돌림
-  // → 몸통·손잡이는 쏘는 자리 위·오른쪽에 있어 손가락(아래)을 가리지 않음
-  const TURN = -1.21;
+  // 옆모습 그대로: 건이 오른쪽에서 들어와 바늘이 왼쪽(살짝 아래)을 향함
+  // → 몸통·손잡이는 쏘는 자리 오른쪽에 있어 손가락(아래)을 가리지 않음
+  // 각도를 바꾸려면 TURN만 고치면 됨 (0 = 수평, -1.2 = 바늘이 아래로)
+  const TURN = -0.2;
   let photo = null;
   if (GUN_PHOTO.src) { photo = new Image(); photo.src = GUN_PHOTO.src; }
 
