@@ -95,7 +95,7 @@ const chooseStep = {
   pick(kind) {
     if (state.product !== kind) {
       const had = state.strokes.length || state.guide;
-      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.outer = null; state.dots = []; state.punch = false; state.sketch = []; state.sketchAuto = true; state.sketchKey = '';
+      state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.outer = null; state.dots = []; state.punch = false; state.sketch = [];
       guideCv = null; guideOut = null; guideKey = '';
       if (photoImg) fitPhoto(photoImg);
       if (had) setMsg('작업판 모양이 달라져서 쏜 털은 비웠어요');
