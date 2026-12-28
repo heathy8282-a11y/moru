@@ -317,16 +317,29 @@ const gunStep = (() => {
   let phase = 'shoot', flipT = -1, flipEnd = null;   // shoot: 뒷면에서 쏘기, front: 뒤집어서 앞면 확인
   // 도구: line 선 쏘기(0.8cm 한 줄) · wide 넓게 쏘기(3cm) · fill 영역 채우기(닫힌 곳을 지그재그로)
   let tool = 'line', job = null, holding = false;
+  let pullSize = 'tongs', strands = [], pullAt = 0, pulled = 0, hintOverlap = false, overYarn = false, before = null;   // before: 쏘기 시작할 때 칸 (이미 실이 있던 곳 알아보기)
   const TOOLS = [
     ['line', '선 쏘기', '<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M5 22C11 10 20 24 27 10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>'],
     ['wide', '넓게 쏘기', '<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M6 20C12 10 20 22 26 12" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" opacity=".9"/></svg>'],
-    ['fill', '영역 채우기', '<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="4" y="4" width="24" height="24" rx="5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M9 10h14L9 16h14L9 22h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>']
+    ['fill', '영역 채우기', '<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="4" y="4" width="24" height="24" rx="5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M9 10h14L9 16h14L9 22h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>'],
+    ['pull', '실 뽑기', '<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M10 4l4 18M22 4l-4 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M16 22c-3 3 3 4 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>']
   ];
   const TOOL_MSG = {
     line: '선 쏘기: 실 한 줄(0.8cm)이 쏴져요. 테두리를 따요',
     wide: '넓게 쏘기: 3cm 폭이 한 번에 촘촘히 쏴져요. 넓은 곳을 문지르듯 채워요',
-    fill: '영역 채우기: 선으로 둘러싼 안쪽을 꾹 누르고 있으면 건이 왔다 갔다 하며 채워요. 손을 떼면 멈춰요'
+    fill: '영역 채우기: 선으로 둘러싼 안쪽을 꾹 누르고 있으면 건이 왔다 갔다 하며 채워요. 손을 떼면 멈춰요',
+    pull: '실 뽑기: 잘못 쏜 곳을 문지르면 실이 쭉 뽑혀요. 뽑은 자리는 다시 쏠 수 있어요'
   };
+  const PULL_NAME = { tongs: '집게 1.2cm', tweezers: '핀셋 0.4cm' };
+  function pullBar() {   // 실 뽑기: 집게(넓게) / 핀셋(섬세하게)
+    if (tool !== 'pull') return null;
+    return el('div', { class: 'chips pull-size', role: 'group', 'aria-label': '뽑는 도구' },
+      ...['tongs', 'tweezers'].map(k => el('button', {
+        type: 'button', class: 'chip', 'aria-pressed': String(pullSize === k),
+        on: () => { if (pullSize === k) return; pullSize = k; tone(700, 900, 0.05, 0.1, 'triangle'); buzz(6);
+          show(k === 'tweezers' ? '핀셋: 0.4cm만 섬세하게 뽑아요. 확대해서 쓰면 더 정확해요' : '집게: 1.2cm 폭으로 쭉 뽑아요'); }
+      }, PULL_NAME[k])));
+  }
   function toolBar() {
     return el('div', { class: 'tools', role: 'group', 'aria-label': '쏘기 도구' },
       ...TOOLS.map(([k, name, svg]) => el('button', {
@@ -384,7 +397,7 @@ const gunStep = (() => {
     setMsg(msg || '지금 보이는 쪽은 원단 뒷면이에요. 실과 도구를 고르고 꾹 누른 채 움직이면 실이 박혀요. 털은 반대쪽 앞면으로 올라와요');
     // 도구 버튼이 화면 안에 보이게, 거울 안내는 짧게
     const shortHole = isMirror() ? el('p', { class: 'small hole-note' }, '점선 안 = 거울 보일 자리 · 실선 = 30cm 거울') : null;
-    setExtra(threadBar(), priceLine(), el('div', { class: 'chips' }, guideToggle(() => show())), shortHole,
+    setExtra(tool === 'pull' ? pullBar() : threadBar(), priceLine(), el('div', { class: 'chips' }, guideToggle(() => show())), shortHole,
       state.sketch.length ? el('p', { class: 'small' }, '스케치 선은 참고용이에요. 실제로 쏜 색과 자리대로 만들어요') : null);
     setTools(toolBar());
     setActions([
@@ -432,7 +445,8 @@ const gunStep = (() => {
     const st = state.strokes.pop();
     if (st && Number.isInteger(st.g)) state.strokes = state.strokes.filter(o => o.g !== st.g);   // 영역 채우기는 한 번에
     state.shave = null; state.cut = null; state.outer = null; yarnDirty = backDirty = true; saveDraft();
-    tone(500, 300, 0.1, 0.12); show(st && Number.isInteger(st.g) ? '방금 채운 곳을 뺐어요' : '마지막 줄을 뺐어요');
+    tone(500, 300, 0.1, 0.12);
+    show(!st ? '' : isPull(st) ? '뽑은 실을 다시 넣었어요' : Number.isInteger(st.g) ? '방금 채운 곳을 뺐어요' : '마지막 줄을 뺐어요');
   }
   function emptyNeeded() {
     const N = boardN(), g = computeGrid(), out = [];
@@ -454,14 +468,17 @@ const gunStep = (() => {
       show(`빈 곳 ${empty.length}칸은 원단이 그대로 보여요. 그래도 괜찮으면 한 번 더 눌러요`);
       return;
     }
-    if (!state.strokes.length) { show('아직 쏜 털이 없어요. 꾹 누른 채 움직여 보세요'); return; }
-    // 한 번도 안 쓴 실 칸은 빼서 값이 붙지 않게 함
-    const used = state.slots.map((_, i) => state.strokes.some(st => st.s === i));
+    // 실이 남아 있는 칸 수 (다 뽑힌 색은 안 쓴 색)
+    const own = ownMap(), left = new Array(state.slots.length).fill(0);
+    for (const o of own) if (o >= 0) left[o]++;
+    if (!left.some(Boolean)) { show('아직 쏜 털이 없어요. 꾹 누른 채 움직여 보세요'); return; }
+    // 안 쓴 실 칸은 빼서 값이 붙지 않게 함. 그 색 획은 자리만 남기고(s: -1) 그리지 않음
+    const used = left.map(Boolean);
     if (used.includes(false)) {
       const map = []; let n = 0;
       used.forEach((u, i) => { map[i] = u ? n++ : -1; });
       state.slots = state.slots.filter((_, i) => used[i]);
-      for (const st of state.strokes) st.s = map[st.s];
+      for (const st of state.strokes) if (!isPull(st) && st.s >= 0) st.s = map[st.s];
       cur = 0; yarnDirty = backDirty = true;
     }
     yarnDirty = true;
@@ -472,13 +489,78 @@ const gunStep = (() => {
     const x = Math.round(q.x * 10) / 10, y = Math.round(q.y * 10) / 10;
     const pp = live.p, n = pp.length;
     if (n && Math.hypot(pp[n - 2] - x, pp[n - 1] - y) < 0.15) return false;
+    const c = backLayer().getContext('2d'), k = geo.k * lsc();   // 쏘는 쪽은 뒷면 (그림을 먼저 맞춰 둠)
+    const own = ownMap();               // 점을 더하기 전 칸
     pp.push(x, y);
-    const c = backLayer().getContext('2d'), k = geo.k * lsc();   // 쏘는 쪽은 뒷면
-    c.save(); clipArea(c, k);
-    stampBackSegment(c, k, live, Math.max(0, pp.length / 2 - 2));
-    c.restore();
+    const idx = Math.max(0, pp.length / 2 - 2), fresh = claimLive(own, live, idx);
+    if (isPull(live)) { pullCells(c, k, fresh); return true; }
+    stampBackFresh(c, k, live, idx, fresh);
     yarnDirty = true;   // 앞면 털은 뒤집을 때 다시 그림
+    // 손가락이 지나간 길(직전 점 → 지금 점) 가운데가 쏘기 전부터 실이 있던 곳이면 겹친 것
+    const M = boardN() * SUB, px = pp[pp.length - 4] ?? x, py = pp[pp.length - 3] ?? y;
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 0.1));
+    let hit = false;
+    for (let t = 1; t <= steps && before && !hit; t++) {
+      const u = Math.floor(lerp(px, x, t / steps) * SUB), v = Math.floor(lerp(py, y, t / steps) * SUB);
+      hit = u >= 0 && v >= 0 && u < M && v < M && before[v * M + u] !== -1;
+    }
+    overlap(hit);
     return true;
+  }
+  // 이미 실이 박힌 곳을 지날 때: 소리를 잠깐 끄고, 처음 한 번만 안내
+  function overlap(on) {
+    overYarn = on;
+    gunSound.mute(on);
+    if (on && !hintOverlap) {
+      hintOverlap = true; tone(420, 380, 0.08, 0.08, 'sine');
+      setMsg('이미 실이 박힌 곳이에요. 실제 터프팅처럼 빈 곳에만 실이 박혀요');
+    }
+  }
+  /* ----- 실 뽑기 ----- */
+  // 비운 칸: 뒷면 그림에서 지우고, 그 실 색 가닥이 쭉 뽑혀 나가는 연출
+  function pullCells(c, k, freed) {
+    if (!freed.length) return;
+    clearBackCells(c, k, freed);
+    yarnDirty = true; pulled += freed.length / 2;
+    const M = boardN() * SUB, now = performance.now();
+    const want = Math.min(40 - strands.length, Math.ceil(freed.length / 2 / 6));
+    for (let t = 0; t < want; t++) {
+      const i = Math.floor(Math.random() * freed.length / 2) * 2, n = freed[i], was = freed[i + 1];
+      if (was < 0) continue;
+      const u = n % M, v = (n - u) / M;
+      strands.push({ x: geo.ox + (u + 0.5) / SUB * geo.k, y: geo.oy + (v + 0.5) / SUB * geo.k, hex: YARN[state.slots[was]]?.hex || '#999', t: 0, a: Math.random() * TAU, sway: (Math.random() - 0.5) * 2 });
+    }
+    if (now > pullAt) {   // "쭈욱"
+      pullAt = now + 140;
+      tone(900, 260, 0.14, 0.1, 'sawtooth'); tone(1600, 700, 0.06, 0.05, 'triangle', 0.02); buzz(10);
+    }
+  }
+  function drawStrands(dt) {
+    const z = zu();
+    for (const s of strands) s.t += dt;
+    strands = strands.filter(s => s.t < 0.6);
+    ctx.save(); ctx.lineCap = 'round';
+    for (const s of strands) {
+      const f = s.t / 0.6, lift = (10 + 60 * f) * z, len = (8 + 26 * f) * z;
+      ctx.globalAlpha = 1 - f * f;
+      ctx.strokeStyle = s.hex; ctx.lineWidth = 2.2 * z;
+      const x = s.x + s.sway * 14 * f * z, y = s.y - lift;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      // 곱슬한 실 가닥: 아래로 늘어진 꼬불꼬불한 선
+      for (let i = 1; i <= 6; i++) ctx.lineTo(x + Math.sin(s.a + i * 1.7 + f * 6) * 3 * z, y + len * i / 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawTongs(p) {
+    const tw = pullSize === 'tweezers';
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(zu(), zu()); ctx.translate(0, -8);
+    ctx.rotate(-0.35 + Math.sin(time * 30) * (strands.length ? 0.06 : 0));
+    const open = strands.length ? 1 : 3, L = tw ? 64 : 52, Wd = tw ? 2.6 : 4.5;
+    ctx.strokeStyle = tw ? '#b9c0c6' : '#8d939a'; ctx.lineWidth = Wd; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-open, 0); ctx.lineTo(-7, -L); ctx.moveTo(open, 0); ctx.lineTo(7, -L); ctx.stroke();
+    ctx.fillStyle = '#6b655e'; ctx.beginPath(); ctx.arc(0, -L, 5, 0, TAU); ctx.fill();
+    ctx.restore();
   }
   /* ----- 영역 채우기 ----- */
   // job: { g, s, cells(Set), rows, row, d, speed }. 손을 떼면 그 자리에서 멈추고, 같은 곳을 누르면 이어서
@@ -537,16 +619,17 @@ const gunStep = (() => {
       if (live || holding || phase !== 'shoot' || flipT >= 0) return;
       if (tool === 'fill') {
         if (!startFill(toCm(p))) return;
-        holding = true; gunSound.start(); gunSound.speed(0.75); buzz(20);
+        holding = true; overYarn = false; before = ownMap().slice(); gunSound.start(); gunSound.speed(0.75); buzz(20);
         if (job) show('드르륵… 손을 떼면 멈추고, 다시 누르면 이어서 채워요');
         return;
       }
       job = null;   // 선을 새로 쏘면 멈춰 둔 채우기는 끝
       kept = { shave: state.shave, cut: state.cut, outer: state.outer };   // 두 손가락으로 바뀌면 되돌릴 것
-      live = { s: cur, p: [] }; if (tool === 'wide') live.w = WIDE_W;
+      if (tool === 'pull') live = { x: 1, p: [], w: PULL_W[pullSize] };
+      else { live = { s: cur, p: [] }; if (tool === 'wide') live.w = WIDE_W; }
       state.strokes.push(live); state.shave = null; state.cut = null; state.outer = null;   // 털이 바뀌면 길이 조절과 오리기는 다시
-      gunPos = p; last = p; lastT = performance.now();
-      gunSound.start(); buzz(20);
+      gunPos = p; last = p; lastT = performance.now(); pulled = 0; overYarn = false; before = ownMap().slice();
+      if (tool !== 'pull') { gunSound.start(); buzz(20); }
       addPoint(toCm(p));
     },
     move(e, p) {
@@ -555,11 +638,18 @@ const gunStep = (() => {
       const now = performance.now(), v = clamp(Math.hypot(p.x - last.x, p.y - last.y) / Math.max(1, now - lastT) / 1.2, 0, 1);
       last = p; lastT = now;
       gunSound.speed(v);
-      if (addPoint(toCm(p)) && now > buzzAt) { buzz(12); buzzAt = now + 90; }
+      if (addPoint(toCm(p)) && !isPull(live) && !overYarn && now > buzzAt) { buzz(12); buzzAt = now + 90; }
     },
     up() {
       if (holding) { pauseFill(); saveDraft(); if (job) show('멈췄어요. 같은 곳을 다시 꾹 누르면 이어서 채워요'); return; }
       if (!live) return;
+      if (isPull(live)) {
+        const any = pulled > 0;
+        if (!any) { state.strokes.pop(); if (kept) Object.assign(state, kept); }
+        live = null; gunPos = null; saveDraft();
+        show(any ? '실을 쭉 뽑았어요. 뽑은 자리는 다시 쏠 수 있어요' : '여기는 뽑을 실이 없어요. 실이 박힌 곳을 문질러요');
+        return;
+      }
       if (live.p.length < 2) state.strokes.pop();
       live = null; gunPos = null; gunSound.stop(); saveDraft(); show();
     },
@@ -582,15 +672,16 @@ const gunStep = (() => {
       }
       if (phase === 'front') { front(); return; }
       if (holding && job) {
-        const before = job.row;
+        const rowBefore = job.row;
         advanceFill(job.speed * Math.min(dt, 0.05));
-        if (job && job.row !== before && performance.now() > buzzAt) { buzz(10); buzzAt = performance.now() + 120; }
+        if (job && job.row !== rowBefore && !overYarn && performance.now() > buzzAt) { buzz(10); buzzAt = performance.now() + 120; }
       }
       back();
       const { k, ox, oy } = geo, N = boardN();
       if (gunPos && !holding && tool !== 'fill') {   // 손가락 밑: 지금 도구로 쏴지는 폭
         ctx.save(); ctx.fillStyle = 'rgba(255, 255, 255, .28)'; ctx.strokeStyle = 'rgba(60, 50, 40, .55)'; ctx.lineWidth = 1.5 * zu();
-        ctx.beginPath(); ctx.arc(gunPos.x, gunPos.y, (tool === 'wide' ? WIDE_W : LINE_W) / 2 * k, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
+        const r = (tool === 'wide' ? WIDE_W : tool === 'pull' ? PULL_W[pullSize] : LINE_W) / 2 * k;
+        ctx.beginPath(); ctx.arc(gunPos.x, gunPos.y, r, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
       }
       if (blink > 0 && blinkCells) {
         blink -= dt;
@@ -599,7 +690,9 @@ const gunStep = (() => {
           for (const n of blinkCells) ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k, k);
         }
       }
-      if (gunPos) {           // 손가락 위 터프팅 건
+      if (strands.length) drawStrands(dt);
+      if (gunPos && tool === 'pull' && live) drawTongs(gunPos);
+      else if (gunPos) {           // 손가락 위 터프팅 건
         const hex = YARN[state.slots[cur]].hex;
         ctx.save(); ctx.translate(gunPos.x, gunPos.y); ctx.scale(zu(), zu()); ctx.translate(0, -26);   // 확대해도 손가락 크기 그대로
         ctx.rotate(-0.25 + Math.sin(time * 60) * 0.03);

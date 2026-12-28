@@ -52,6 +52,7 @@ function drawLoop(c, x, y, k, hex, rnd, sz = 1) {
 // 건 한 줄 = 실 한 줄. 줄 폭(선 쏘기 0.8cm) 안에 작은 고리를 촘촘히 섞어 찍어 복슬하게 보이게 함
 // 폭이 넓으면(넓게 쏘기 3cm) 같은 고리를 폭에 맞춰 더 많이 찍어 같은 실처럼 보이게 함
 const STEP_CM = 0.09, LOOP_SZ = 0.62;
+const skipLoop = rnd => { rnd(); rnd(); rnd(); rnd(); };   // drawLoop가 쓰는 난수 4번
 const spreadOf = w => w / 2 - 0.2;     // 고리 가운데가 줄 가운데에서 벗어나는 최대 거리 (고리 반지름만큼 빼서 바깥 끝이 폭과 같게)
 const perStep = w => Math.max(2, Math.round(2 * w / LINE_W));
 const carry = new WeakMap();   // 획마다 다음 고리까지 남은 거리
@@ -67,8 +68,9 @@ function stampSegment(c, k, st, idx) {
   let d = idx === 0 ? 0 : (carry.get(st) ?? 0);
   if (len === 0 && idx === 0) {          // 콕 한 번: 동그란 털 한 송이
     for (let i = 0, n = Math.round(9 * (w / LINE_W) ** 2); i < n; i++) {
-      const a = rnd() * TAU, r = Math.sqrt(rnd()) * SPREAD;
-      drawLoop(c, (ax + Math.cos(a) * r) * k, (ay + Math.sin(a) * r) * k, k, hex, rnd, LOOP_SZ);
+      const a = rnd() * TAU, r = Math.sqrt(rnd()) * SPREAD, x = ax + Math.cos(a) * r, y = ay + Math.sin(a) * r;
+      if (loopHere(x, y, st.s)) drawLoop(c, x * k, y * k, k, hex, rnd, LOOP_SZ);
+      else skipLoop(rnd);
     }
     return;
   }
@@ -76,7 +78,9 @@ function stampSegment(c, k, st, idx) {
     const t = len ? d / len : 0, x = lerp(ax, bx, t), y = lerp(ay, by, t);
     for (let i = 0; i < PER_STEP; i++) {
       const o = (rnd() * 2 - 1) * SPREAD, f = (rnd() - 0.5) * STEP_CM;   // 옆으로, 앞뒤로 조금씩 섞음
-      drawLoop(c, (x + nx * o + ny * f) * k, (y + ny * o - nx * f) * k, k, hex, rnd, LOOP_SZ);
+      const lx = x + nx * o + ny * f, ly = y + ny * o - nx * f;
+      if (loopHere(lx, ly, st.s)) drawLoop(c, lx * k, ly * k, k, hex, rnd, LOOP_SZ);
+      else skipLoop(rnd);   // 안 그려도 난수는 같게 써서 다른 고리 모양이 그대로
     }
   }
   carry.set(st, d - len);
@@ -85,13 +89,35 @@ function stampStroke(c, k, st) {
   const n = st.p.length / 2;
   for (let i = 0; i < Math.max(1, n - 1); i++) stampSegment(c, k, st, i);
 }
+/* ----- 겹쳐 쏜 곳, 뽑은 곳 -----
+   앞면: 털 고리 하나하나가 자기 색이 차지한 0.25cm 칸에 있을 때만 그림. 경계는 고리끼리 살짝 맞물려 빈틈 없이 폭신하게
+   뒷면: 색마다 그 색이 차지한 칸 모양으로 또렷하게 오림 */
+let loopOwn = null;   // renderYarn 하는 동안만 칸 기록
+function loopHere(x, y, s) {
+  if (!loopOwn) return true;
+  const M = boardN() * SUB, u = Math.floor(x * SUB), v = Math.floor(y * SUB);
+  return u >= 0 && v >= 0 && u < M && v < M && loopOwn[v * M + u] === s;
+}
 // 털 전체를 다시 그림 (되돌리기, 화면 크기 바뀜, 색 바꿈)
-function renderYarn(cv, k, strokes = state.strokes) {
+function renderYarn(cv, k) {
   const c = cv.getContext('2d');
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  loopOwn = ownMap();
   c.save(); clipArea(c, k);
-  for (const st of strokes) stampStroke(c, k, st);
+  for (const st of state.strokes) if (!isPull(st) && st.s >= 0) stampStroke(c, k, st);
   c.restore();
+  loopOwn = null;
+}
+// 그 색이 차지한 칸을 가로 줄 단위로 묶어 오리기 틀로 (경계에 실선이 안 보이게 살짝 넓힘)
+function clipOwned(c, k, col) {
+  const own = ownMap(), M = boardN() * SUB, q = k / SUB;
+  c.beginPath();
+  for (let v = 0; v < M; v++) for (let u = 0; u < M; u++) {
+    if (own[v * M + u] !== col) continue;
+    let e = u; while (e + 1 < M && own[v * M + e + 1] === col) e++;
+    c.rect(u * q - 0.4, v * q - 0.4, (e - u + 1) * q + 0.8, q + 0.8); u = e;
+  }
+  c.clip();
 }
 
 /* ===== 뒷면: 건을 쏜 쪽. 털 대신 촘촘히 박힌 실땀이 보임 ===== */
@@ -126,13 +152,40 @@ function stampBackSegment(c, k, st, idx) {
 function renderBack(cv, k, withDots = true) {
   const c = cv.getContext('2d');
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  state.slots.forEach((_, col) => {
+    const list = state.strokes.filter(st => !isPull(st) && st.s === col);
+    if (!list.length) return;
+    c.save(); clipArea(c, k); clipOwned(c, k, col);
+    for (const st of list) {
+      const n = st.p.length / 2;
+      for (let i = 0; i < Math.max(1, n - 1); i++) stampBackSegment(c, k, st, i);
+    }
+    c.restore();
+  });
+  if (!withDots) return;
   c.save(); clipArea(c, k);
-  for (const st of state.strokes) {
-    const n = st.p.length / 2;
-    for (let i = 0; i < Math.max(1, n - 1); i++) stampBackSegment(c, k, st, i);
-  }
-  if (withDots) for (const d of state.dots || []) drawBackDot(c, d[0] * k, d[1] * k, k, YARN[d[2]].hex);
+  for (const d of state.dots || []) drawBackDot(c, d[0] * k, d[1] * k, k, YARN[d[2]].hex);
   c.restore();
+}
+// 쏘는 중 뒷면: 이번에 새로 차지한 0.25cm 칸에만 실땀을 그림 (이미 실이 있는 곳은 그대로)
+function stampBackFresh(c, k, st, idx, fresh) {
+  if (!fresh.length) return;
+  const M = boardN() * SUB, q = k / SUB;
+  c.save(); clipArea(c, k);
+  c.beginPath();
+  for (let i = 0; i < fresh.length; i += 2) { const n = fresh[i], u = n % M, v = (n - u) / M; c.rect(u * q - 0.3, v * q - 0.3, q + 0.6, q + 0.6); }
+  c.clip();
+  stampBackSegment(c, k, st, idx);
+  c.restore();
+}
+// 실 뽑기: 비운 칸을 뒷면 그림에서 지움
+function clearBackCells(c, k, freed) {
+  if (!freed.length) return;
+  const M = boardN() * SUB, q = k / SUB;
+  c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000';
+  c.beginPath();
+  for (let i = 0; i < freed.length; i += 2) { const n = freed[i], u = n % M, v = (n - u) / M; c.rect(u * q - 0.3, v * q - 0.3, q + 0.6, q + 0.6); }
+  c.fill(); c.restore();
 }
 // 펀치니들 고리의 뒷면: 짧게 꿰맨 실땀
 function drawBackDot(c, x, y, k, hex, grow = 1) {
@@ -150,7 +203,7 @@ function drawBackDot(c, x, y, k, hex, grow = 1) {
 // state.shave: 칸마다 '1'이면 짧게 민 곳
 const pileCache = { key: '', long: null, short: null };
 function pileLayers(px, k) {
-  const key = `${px}|${k}|${state.strokes.length}|${state.slots.join()}|${state.strokes.reduce((a, st) => a + st.p.length + strokeW(st), 0)}`;
+  const key = `${px}|${k}|${state.slots.join()}|${strokesKey()}`;
   if (pileCache.key !== key) {
     const make = sh => { const cv = document.createElement('canvas'); cv.width = cv.height = px; shortPile = sh; renderYarn(cv, k); shortPile = false; return cv; };
     pileCache.long = make(false); pileCache.short = make(true); pileCache.key = key;

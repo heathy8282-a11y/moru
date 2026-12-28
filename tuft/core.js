@@ -71,32 +71,87 @@ function softClamp(x, y) {
   return { x: c + dx / r * r2, y: c + dy / r * r2 };
 }
 
-/* ===== 칸 기록: 건이 지나간 칸에 실 칸 번호를 남김 ===== */
-// 실 한 줄은 0.8cm지만 칸은 1cm라서, 칸 가운데가 줄에서 (폭/2 + 0.15)cm 안이면 기록함
-// (칸 경계를 따라 쏴도 칸이 꼭 한 줄은 기록되게. 0.8cm 줄이면 0.55)
-const LINE_W = 0.8, WIDE_W = 3;   // 선 쏘기, 넓게 쏘기 폭(cm)
+/* ===== 실이 자리 잡은 곳: 0.25cm 칸마다 누가 차지했는지 =====
+   실제 터프팅처럼 이미 실이 박힌 곳에는 다시 박히지 않음. 획을 처음부터 순서대로 다시 계산하므로 따로 저장하지 않음
+   - 쏜 획 { s, p, w?, g? }: 폭 안의 빈 칸만 차지 (s가 -1이면 다 뽑혀 빠진 색: 자리만 차지하고 그리지 않음)
+   - 뽑은 획 { x: 1, p, w }: 폭 안의 칸을 비움 */
+const LINE_W = 0.8, WIDE_W = 3;          // 선 쏘기, 넓게 쏘기 폭(cm)
+const PULL_W = { tongs: 1.2, tweezers: 0.4 };   // 실 뽑기: 집게, 핀셋 폭(cm)
+const SUB = 4;                            // 1cm를 4칸으로 (0.25cm)
+const GHOST = -2;                         // s가 -1인 획이 차지한 칸
 const strokeW = st => st.w || LINE_W;
-const markR = st => strokeW(st) / 2 + 0.15;
+const isPull = st => st.x === 1;
+const markR = st => strokeW(st) / 2 + 0.15;   // 끊긴 실 끝 찾기에서 쓰는 반지름
 function segDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
   const t = L ? clamp(((px - ax) * dx + (py - ay) * dy) / L, 0, 1) : 0;
   return Math.hypot(px - ax - dx * t, py - ay - dy * t);
 }
-function markStroke(grid, st) {
-  const N = boardN(), p = st.p, GUN_R = markR(st);
-  for (let k = 0; k < p.length; k += 2) {
-    const ax = p[k], ay = p[k + 1], bx = p[k + 2] ?? ax, by = p[k + 3] ?? ay;
-    const i0 = Math.max(0, Math.floor(Math.min(ax, bx) - GUN_R)), i1 = Math.min(N - 1, Math.floor(Math.max(ax, bx) + GUN_R));
-    const j0 = Math.max(0, Math.floor(Math.min(ay, by) - GUN_R)), j1 = Math.min(N - 1, Math.floor(Math.max(ay, by) + GUN_R));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      if (inArea(i, j) && segDist(i + 0.5, j + 0.5, ax, ay, bx, by) <= GUN_R) grid[j * N + i] = st.s;
-    }
+// 획의 점 idx → idx+1 구간(점이 하나면 그 점)을 칸에 반영. 새로 바뀐 칸 [번호, 전 값, ...]을 돌려줌
+function claimSegment(own, st, idx) {
+  const N = boardN(), M = N * SUB, p = st.p;
+  // 쏜 획은 털 고리가 닿는 곳(폭/2)보다 0.1cm 안쪽까지만 차지: 고리가 자기 칸을 빈틈 없이 덮고 옆 칸과 살짝 맞물림
+  const R = isPull(st) ? strokeW(st) / 2 : strokeW(st) / 2 - 0.1;
+  const ax = p[idx * 2], ay = p[idx * 2 + 1], bx = p[idx * 2 + 2] ?? ax, by = p[idx * 2 + 3] ?? ay;
+  if (!Number.isFinite(ax)) return [];
+  const val = isPull(st) ? -1 : (st.s >= 0 ? st.s : GHOST), out = [];
+  const u0 = Math.max(0, Math.floor((Math.min(ax, bx) - R) * SUB)), u1 = Math.min(M - 1, Math.floor((Math.max(ax, bx) + R) * SUB));
+  const v0 = Math.max(0, Math.floor((Math.min(ay, by) - R) * SUB)), v1 = Math.min(M - 1, Math.floor((Math.max(ay, by) + R) * SUB));
+  for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
+    const n = v * M + u, was = own[n];
+    if (isPull(st) ? was === -1 : was !== -1) continue;
+    if (!inArea(Math.floor(u / SUB), Math.floor(v / SUB))) continue;
+    if (segDist((u + 0.5) / SUB, (v + 0.5) / SUB, ax, ay, bx, by) > R) continue;
+    own[n] = val; out.push(n, was);
   }
+  return out;
 }
+function claimStroke(own, st) {
+  const n = st.p.length / 2;
+  for (let i = 0; i < Math.max(1, n - 1); i++) claimSegment(own, st, i);
+}
+// 획이 바뀌었는지 알아보는 값 (점 하나만 바뀌어도 달라짐)
+function strokesKey() {
+  let h = 2166136261 ^ boardN();
+  const mix = v => { h = Math.imul(h ^ Math.round(v * 10), 16777619); };
+  for (const st of state.strokes) {
+    mix(st.s ?? 99); mix(isPull(st) ? 7 : 3); mix(strokeW(st)); mix(st.p.length);
+    for (const v of st.p) mix(v);
+  }
+  return `${state.strokes.length}|${h}`;
+}
+const ownCache = { key: '', own: null, grid: null };
+function ownMap() {
+  const key = strokesKey();
+  if (ownCache.key !== key || !ownCache.own) {
+    const M = boardN() * SUB, own = new Int8Array(M * M).fill(-1);
+    for (const st of state.strokes) claimStroke(own, st);
+    ownCache.own = own; ownCache.grid = null; ownCache.key = key;
+  }
+  return ownCache.own;
+}
+// 쏘는 중: 점을 더하기 전에 받아 둔 칸(own)에 방금 더한 구간만 반영하고 기억 값을 맞춤
+function claimLive(own, st, idx) {
+  const out = claimSegment(own, st, idx);
+  ownCache.own = own; ownCache.grid = null; ownCache.key = strokesKey();
+  return out;
+}
+/* ----- 1cm 칸 기록: 0.25cm 칸 16개 중 4개 이상을 같은 색이 차지하면 그 색 ----- */
 function computeGrid() {
-  const N = boardN(), grid = new Int8Array(N * N).fill(-1);
-  for (const st of state.strokes) markStroke(grid, st);
-  return grid;
+  const own = ownMap();
+  if (ownCache.grid) return ownCache.grid.slice();
+  const N = boardN(), M = N * SUB, grid = new Int8Array(N * N).fill(-1), cnt = new Uint8Array(CONFIG.maxColors);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    cnt.fill(0);
+    for (let v = j * SUB; v < j * SUB + SUB; v++) for (let u = i * SUB; u < i * SUB + SUB; u++) {
+      const c = own[v * M + u]; if (c >= 0) cnt[c]++;
+    }
+    let best = -1, bc = 3;
+    for (let c = 0; c < cnt.length; c++) if (cnt[c] > bc) { bc = cnt[c]; best = c; }
+    grid[j * N + i] = best;
+  }
+  ownCache.grid = grid;
+  return grid.slice();
 }
 /* ===== 가격 ===== */
 function priceParts() {
@@ -132,9 +187,10 @@ function loadDraft() {
     if (Number.isFinite(d.hole)) s.hole = clamp(Math.round(d.hole), hl.min, hl.max);
     s.slots = (Array.isArray(d.slots) ? d.slots : []).filter(n => Number.isInteger(n) && YARN[n]).slice(0, CONFIG.maxColors);
     s.strokes = (Array.isArray(d.strokes) ? d.strokes : [])
-      .filter(st => st && Number.isInteger(st.s) && st.s >= 0 && st.s < s.slots.length && Array.isArray(st.p) && st.p.every(Number.isFinite))
+      .filter(st => st && Array.isArray(st.p) && st.p.every(Number.isFinite) &&
+        (st.x === 1 || (Number.isInteger(st.s) && st.s >= -1 && st.s < s.slots.length)))
       .map(st => {
-        const o = { s: st.s, p: shift(st.p) };
+        const o = st.x === 1 ? { x: 1, p: shift(st.p) } : { s: st.s, p: shift(st.p) };
         if (Number.isFinite(st.w) && st.w >= 0.5 && st.w <= 4) o.w = st.w;   // 넓게 쏘기 폭
         if (Number.isInteger(st.g)) o.g = st.g;                              // 영역 채우기 묶음
         return o;
@@ -203,9 +259,10 @@ const clickSound = () => { tone(2400, 900, 0.03, 0.3, 'square'); tone(180, 90, 0
 
 // 터프팅 건 "드르륵": 톱니파를 빠르게 끊어서 냄. speed(0~1)에 따라 높낮이가 바뀜
 const gunSound = (() => {
-  let osc = null, lfo = null, amp = null, out = null;
+  let osc = null, lfo = null, amp = null, out = null, muted = false, lastV = 0.5;
   return {
     start() {
+      muted = false;
       if (!audio || !soundOn || osc) return;
       const t = audio.currentTime;
       osc = audio.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 80;
@@ -221,9 +278,16 @@ const gunSound = (() => {
     speed(v) {
       if (!osc) return;
       const t = audio.currentTime;
+      lastV = v;
       osc.frequency.setTargetAtTime(70 + v * 70, t, 0.05);
       lfo.frequency.setTargetAtTime(20 + v * 22, t, 0.05);
-      out.gain.setTargetAtTime(0.05 + v * 0.14, t, 0.05);
+      out.gain.setTargetAtTime(muted ? 0.0001 : 0.05 + v * 0.14, t, muted ? 0.015 : 0.05);
+    },
+    // 이미 실이 있는 곳을 지나는 동안 잠깐 소리를 끔
+    mute(on) {
+      if (muted === on) return;
+      muted = on;
+      if (osc) out.gain.setTargetAtTime(on ? 0.0001 : 0.05 + lastV * 0.14, audio.currentTime, 0.015);
     },
     stop() {
       if (!osc) return;

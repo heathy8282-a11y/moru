@@ -102,11 +102,13 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .chip.tool { min-height: 48px; padding: 0 18px; font-size: 15px; font-weight: 700; }
 .chip.tool small { color: var(--text-3); font-weight: 400; }
 
-.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 0; }
+.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 0; }
+.pull-size { min-height: 72px; align-items: center; margin: 0; }   /* 실 색 줄과 같은 높이: 도구를 바꿔도 작업판이 흔들리지 않게 */
+.pull-size .chip { min-height: 48px; padding: 0 18px; font-size: 15px; font-weight: 700; }
 .tool-btn {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px;
   padding: 6px 4px; border: 2px solid var(--line); border-radius: 14px; background: var(--card);
-  color: var(--dark); font-size: 14px; font-weight: 700;
+  color: var(--dark); font-size: 13px; font-weight: 700; letter-spacing: -.02em; word-break: keep-all;
 }
 .tool-btn .ico { display: block; line-height: 0; }
 .tool-btn[aria-pressed="true"] { background: var(--dark); border-color: var(--dark); color: var(--on-dark); box-shadow: 0 2px 8px rgba(46, 41, 36, .25); }

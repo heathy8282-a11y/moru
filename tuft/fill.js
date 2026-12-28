@@ -58,7 +58,7 @@ function looseEnds() {
   const out = [];
   state.strokes.forEach((st, si) => {
     const p = st.p, n = p.length / 2;
-    if (n < 2) return;
+    if (n < 2 || isPull(st) || st.s < 0) return;
     for (const end of [0, n - 1]) {
       const ex = p[end * 2], ey = p[end * 2 + 1];
       let along = 0, touch = false;
@@ -72,6 +72,7 @@ function looseEnds() {
       for (let oi = 0; oi < state.strokes.length && !touch; oi++) {
         if (oi === si) continue;
         const o = state.strokes[oi], q = o.p;
+        if (isPull(o) || o.s < 0) continue;
         for (let k = 0; k + 1 < q.length && !touch; k += 2) {
           if (segDist(ex, ey, q[k], q[k + 1], q[k + 2] ?? q[k], q[k + 3] ?? q[k + 1]) < markR(o) + markR(st) + 0.3) touch = true;
         }
