@@ -34,32 +34,15 @@ const snipSound = () => { tone(3200, 1300, 0.03, 0.22, 'square'); tone(1600, 700
 
 const lengthStep = (() => {
   const TOOL_R = { clip: 1.1, cut: 0.9 };   // 도구가 닿는 반지름(cm)
-  let tool = 'clip', flip = 0, grid = null, region = null, regionN = 0;
-  let live = null, history = [], touched = new Set(), pos = null, lastCm = null, travel = 0;
+  let tool = 'clip', flip = 0, grid = null;
+  let live = null, history = [], changed = new Set(), pos = null, lastCm = null, travel = 0;
   let dust = [], pileCv = document.createElement('canvas'), pileDirty = true, snipped = 0;
 
-  // 같은 실 색으로 이어진 칸 = 영역 하나
-  function findRegions() {
-    const N = boardN();
-    grid = computeGrid(); region = new Int32Array(N * N).fill(-1); regionN = 0;
-    for (let n = 0; n < grid.length; n++) {
-      if (grid[n] < 0 || region[n] >= 0) continue;
-      const stack = [n]; region[n] = regionN;
-      while (stack.length) {
-        const m = stack.pop(), i = m % N, j = (m - i) / N;
-        for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) {
-          if (a < 0 || b < 0 || a >= N || b >= N) continue;
-          const o = b * N + a;
-          if (region[o] < 0 && grid[o] === grid[n]) { region[o] = regionN; stack.push(o); }
-        }
-      }
-      regionN++;
-    }
-  }
+  // 털이 있는 칸 중 짧게 민 칸과 길게 남긴 칸 수 (1칸 = 1cm²)
   function counts() {
-    const short = new Set(), all = new Set();
-    for (let n = 0; n < grid.length; n++) if (region[n] >= 0) { all.add(region[n]); if (live[n] === '1') short.add(region[n]); }
-    return { short: short.size, long: all.size - short.size };
+    let short = 0, long = 0;
+    for (let n = 0; n < grid.length; n++) if (grid[n] >= 0) { if (live[n] === '1') short++; else long++; }
+    return { short, long };
   }
   function toolChips() {
     const mk = (id, label, sub) => el('button', {
@@ -72,9 +55,9 @@ const lengthStep = (() => {
   function show(msg) {
     const c = counts();
     setMsg(msg || (tool === 'clip'
-      ? '바리깡으로 쓱 밀면 털이 짧아져요. 밀기 시작한 영역은 끝까지 같은 높이로 맞춰져요'
+      ? '바리깡이 지나간 곳만 짧아져요. 짧게 하고 싶은 곳을 꼼꼼히 쓱쓱 밀어요'
       : '길게 남길 곳은 가위로 스치듯 끝만 싹둑 다듬어요'));
-    setExtra(toolChips(), el('p', { class: 'small' }, `짧게 민 곳 ${c.short}군데 · 길게 남긴 곳 ${c.long}군데`));
+    setExtra(toolChips(), el('p', { class: 'small' }, `짧게 민 곳 약 ${c.short}cm² · 길게 남긴 곳 약 ${c.long}cm²`));
     setActions([
       { label: '되돌리기', kind: 'light', disabled: !history.length, on: undo },
       { label: '다 다듬었어요', on: () => { chime([523, 659, 784]); go(9); } }
@@ -108,10 +91,10 @@ const lengthStep = (() => {
     if (!cells.length) { motorSound.load(0); return; }
     const hex = YARN[state.slots[grid[cells[0]]]].hex;
     if (tool === 'clip') {
-      let changed = 0;
-      for (const n of cells) { touched.add(region[n]); if (live[n] !== '1') { live[n] = '1'; changed++; } }
-      motorSound.load(changed ? 1 : 0.3);
-      if (changed) { pileDirty = true; puff(p, 3 + changed, hex, 90); }
+      let now = 0;
+      for (const n of cells) if (live[n] !== '1') { live[n] = '1'; changed.add(n); now++; }
+      motorSound.load(now ? 1 : 0.3);
+      if (now) { pileDirty = true; puff(p, 3 + now, hex, 90); }
       else if (Math.random() < 0.3) puff(p, 1, hex, 50);
     } else if (travel > 0.6) {
       travel = 0; snipped++;
@@ -121,11 +104,32 @@ const lengthStep = (() => {
       if (shortHere && snipped % 4 === 1) show('여기는 이미 짧게 민 곳이에요. 되돌리기로 길게 돌릴 수 있어요');
     }
   }
-  // 손을 떼면 밀기 시작한 영역을 끝까지 같은 높이로
-  function completeRegions() {
+  // 손을 떼면 이번에 민 곳 근처(2cm)에서, 민 칸에 둘러싸인 작은 틈만 메움
+  // 이웃 8칸 중 5칸 이상이 민 칸이면 메움 → 나란히 민 줄 사이 틈은 메워지고, 민 길 가장자리는 그대로
+  function fillGaps() {
+    const N = boardN(), near = new Set();
+    for (const n of changed) {
+      const i = n % N, j = (n - i) / N;
+      for (let b = Math.max(0, j - 2); b <= Math.min(N - 1, j + 2); b++)
+        for (let a = Math.max(0, i - 2); a <= Math.min(N - 1, i + 2); a++) near.add(b * N + a);
+    }
+    changed.clear();
     let filled = 0;
-    for (let n = 0; n < live.length; n++) if (region[n] >= 0 && touched.has(region[n]) && live[n] !== '1') { live[n] = '1'; filled++; }
-    touched.clear();
+    for (let pass = 0; pass < 2; pass++) {
+      const add = [];
+      for (const n of near) {
+        if (grid[n] < 0 || live[n] === '1') continue;
+        const i = n % N, j = (n - i) / N;
+        let around = 0;
+        for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
+          if ((a !== i || b !== j) && a >= 0 && b >= 0 && a < N && b < N && live[b * N + a] === '1') around++;
+        }
+        if (around >= 5) add.push(n);
+      }
+      for (const n of add) live[n] = '1';
+      filled += add.length;
+      if (!add.length) break;
+    }
     if (filled) { pileDirty = true; tone(260, 200, 0.18, 0.08, 'sawtooth'); }
     return filled;
   }
@@ -137,10 +141,10 @@ const lengthStep = (() => {
   }
   return {
     enter() {
-      findRegions();
+      grid = computeGrid();
       const N = boardN();
       if (!state.shave || state.shave.length !== N * N) state.shave = '0'.repeat(N * N);
-      live = state.shave.split(''); history = []; touched.clear(); dust = []; pileDirty = true;
+      live = state.shave.split(''); history = []; changed.clear(); dust = []; pileDirty = true;
       flip = 0; tone(220, 520, 0.4, 0.12, 'triangle'); buzz(15);
       show('본드가 말랐어요. 프레임에서 떼어 앞면으로 뒤집었어요. 영역마다 길게 남길지, 짧게 밀지 골라요');
     },
@@ -160,10 +164,10 @@ const lengthStep = (() => {
     up() {
       if (!pos) return;
       pos = null; lastCm = null; motorSound.stop();
-      const filled = tool === 'clip' ? completeRegions() : 0;
+      const filled = tool === 'clip' ? fillGaps() : 0;
       if (history.length && history[history.length - 1] === live.join('')) history.pop();
       state.shave = live.join(''); saveDraft();
-      show(filled ? '밀기 시작한 영역을 끝까지 같은 높이로 맞췄어요' : null);
+      show(filled ? '민 곳 사이 작은 틈은 같이 밀어 줬어요' : null);
     },
     draw(dt) {
       const { ox, oy, B } = geo;
