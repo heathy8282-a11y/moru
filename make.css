@@ -92,6 +92,11 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .chip small { color: var(--wine); font-size: 12px; }
 .chip[aria-pressed="true"] { background: var(--dark); color: var(--on-dark); border-color: var(--dark); }
 .chip[aria-pressed="true"] small { color: #f3c9b5; }
+.chip.toggle::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 2px solid currentColor; vertical-align: -1px; }
+.chip.toggle[aria-pressed="true"]::before { background: #f3c9b5; border-color: #f3c9b5; }
+.detail-pick { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; color: var(--text-3); }
+.detail-pick input { flex: 1; min-width: 0; height: 44px; accent-color: var(--wine); }
+.small.tip { color: var(--wine); font-weight: 500; }
 .chip.tool { min-height: 48px; padding: 0 18px; font-size: 15px; font-weight: 700; }
 .chip.tool small { color: var(--text-3); font-weight: 400; }
 

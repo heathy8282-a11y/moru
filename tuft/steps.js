@@ -46,16 +46,7 @@ function drawBoard(opts = {}) {
   ctx.beginPath(); ctx.roundRect(ox - 12, oy - 12, B + 24, B + 24, 6); ctx.fill();
   ctx.fillStyle = 'rgba(255, 255, 255, .15)'; ctx.fillRect(ox - 12, oy - 12, B + 24, 3);
   drawFabric(ctx, ox, oy, B, B, k);
-  if (opts.guide && state.guide) {
-    ctx.globalAlpha = opts.guide;
-    for (let n = 0; n < state.guide.length; n++) {
-      const ch = state.guide[n];
-      if (ch === '.') continue;
-      ctx.fillStyle = YARN[ch.charCodeAt(0) - 97].hex;
-      ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k + 0.5, k + 0.5);
-    }
-    ctx.globalAlpha = 1;
-  }
+  if (opts.photo || opts.simple) drawProjection(opts.photo || 0, opts.simple || 0);   // 비친 원본 사진, 켰으면 단순화
   if (isMirror()) {
     const cx = ox + B / 2, cy = oy + B / 2;
     ctx.fillStyle = 'rgba(60, 45, 30, .08)';                 // 45cm 원 바깥은 쏘지 않는 곳
@@ -105,6 +96,7 @@ const chooseStep = {
     if (state.product !== kind) {
       const had = state.strokes.length || state.guide;
       state.product = kind; state.strokes = []; state.guide = null; state.shave = null; state.cut = null; state.outer = null; state.dots = []; state.punch = false; state.sketch = [];
+      guideCv = null; guideKey = '';
       if (photoImg) fitPhoto(photoImg);
       if (had) setMsg('작업판 모양이 달라져서 쏜 털은 비웠어요');
     }
@@ -152,37 +144,60 @@ function holePicker() {
     el('p', { class: 'small' }, `${lim.min}~${lim.max}cm 사이에서 골라요. 거울 둘레로 터프팅이 ${product().rim}cm 넘게 남아요`));
 }
 
-/* ===== 자리만 있는 단계 (다음 차례에 만들 것) ===== */
 /* ===== 3. 사진 넣기 → 빔프로젝터 ===== */
 const photoStep = (() => {
   let light = 0, lightTo = 0, pts = new Map(), start = null, busy = false;
-  function regen() { state.guide = makeGuide(); }
+  let cropping = false, lasso = null;   // 주인공 오리기: 그리는 중인 테두리(cm)
+  const regen = () => scheduleGuide(() => { if (!cropping) show(); });
   function colorChips() {
     const wrap = el('div', { class: 'chips', role: 'group', 'aria-label': '사진에서 뽑을 색 수' });
     for (let n = 1; n <= CONFIG.maxColors; n++) {
       const extra = Math.max(0, n - CONFIG.baseColors) * CONFIG.price.extraColor;
       wrap.append(el('button', {
         type: 'button', class: 'chip', 'aria-pressed': String(state.guideColors === n),
-        on: () => { state.guideColors = n; regen(); tone(520 + n * 60, 520 + n * 60, 0.08, 0.15); show(); }
+        on: () => { state.guideColors = n; ensureGuide(); saveDraft(); tone(520 + n * 60, 520 + n * 60, 0.08, 0.15); show(); }
       }, `${n}색`, extra ? el('small', {}, ` +${won(extra)}`) : null));
     }
     return wrap;
   }
+  function detailSlider() {
+    const range = el('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(state.guideDetail * 100), 'aria-label': '단순하게 또는 자세하게' });
+    range.addEventListener('input', () => { state.guideDetail = +range.value / 100; scheduleGuide(); });
+    return el('div', { class: 'detail-pick' }, el('span', {}, '단순하게'), range, el('span', {}, '자세하게'));
+  }
   function show() {
     if (!state.hasPhoto || !photoImg) {
       setMsg('직접 찍었거나 사용 권리가 있는 사진만 올려 주세요. 연예인이나 캐릭터 사진은 제작할 수 없어요.');
-      setExtra(holeNote(), el('p', { class: 'small' }, '사진은 이 휴대폰 안에서만 쓰여요. 주문하지 않으면 공방으로 보내지 않아요.'));
+      setExtra(el('p', { class: 'small tip' }, '배경이 단순하고 주인공이 크게 나온 사진일수록 예쁘게 나와요'),
+        holeNote(), el('p', { class: 'small' }, '사진은 이 휴대폰 안에서만 쓰여요. 주문하지 않으면 공방으로 보내지 않아요.'));
       setActions([
         { label: '사진 없이 그리기', kind: 'light', on: () => { state.guide = null; go(4); } },
         { label: busy ? '사진 여는 중…' : '사진 올리기', disabled: busy, on: () => $('file').click() }
       ]);
       return;
     }
-    setMsg('한 손가락으로 옮기고, 두 손가락으로 크기를 바꿔요. 털로 쏘기 좋게 색 덩어리로 바꿔 보여 줘요');
-    setExtra(colorChips(), holeNote());
+    if (cropping) {
+      setMsg('주인공 둘레를 손가락으로 빙 둘러 그려요. 손을 떼면 처음 자리와 이어져요');
+      setExtra(el('p', { class: 'small' }, '둘레 안쪽만 남고 바깥 배경은 비춰지지 않아요'));
+      setActions([
+        { label: '자르기 없애기', kind: 'light', disabled: !state.crop, on: () => { state.crop = null; lasso = null; ensureGuide(); saveDraft(); tone(500, 300, 0.08, 0.1); show(); } },
+        { label: '다 됐어요', on: () => { cropping = false; lasso = null; tone(660, 880, 0.08, 0.12); show(); } }
+      ]);
+      return;
+    }
+    setMsg(state.guideShow
+      ? '단순화 미리보기예요. 털로 쏘면 이런 색 덩어리가 돼요. 참고용이라 실제 털은 직접 쏜 대로 나와요'
+      : '한 손가락으로 옮기고, 두 손가락으로 크기를 바꿔요');
+    setExtra(
+      el('div', { class: 'chips' }, guideToggle(show),
+        el('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!state.crop), on: () => { cropping = true; lasso = null; tone(600, 700, 0.06, 0.1); show(); } },
+          state.crop ? '주인공 다시 오리기' : '주인공만 오리기')),
+      state.guideShow ? colorChips() : null,
+      state.guideShow ? detailSlider() : null,
+      holeNote());
     setActions([
       { label: '다른 사진', kind: 'light', on: () => $('file').click() },
-      { label: '이 밑그림으로', on: () => go(4) }
+      { label: '이 사진으로', on: () => go(4) }
     ]);
   }
   $('file').addEventListener('change', async e => {
@@ -192,7 +207,8 @@ const photoStep = (() => {
     busy = true; show();
     try {
       const { img, dataUrl } = await shrinkPhoto(f);
-      photoImg = img; state.hasPhoto = true; fitPhoto(img); regen();
+      photoImg = img; state.hasPhoto = true; state.crop = null; cropping = false; lasso = null;
+      fitPhoto(img); guideKey = ''; ensureGuide();
       const kept = savePhoto(dataUrl);
       light = 0; lightTo = 1; clickSound(); buzz(15);
       saveDraft();
@@ -202,17 +218,31 @@ const photoStep = (() => {
       busy = false; show(); setMsg('이 사진은 열 수 없어요. 다른 사진을 골라 주세요');
     }
   });
+  const snap = () => ({ pts: new Map([...pts].map(([k, v]) => [k, { ...v }])), photo: { ...state.photo } });
   return {
-    enter() { light = state.hasPhoto && photoImg ? 1 : 0; lightTo = light; pts.clear(); show(); },
-    leave() { saveDraft(); },
+    enter() { light = state.hasPhoto && photoImg ? 1 : 0; lightTo = light; pts.clear(); cropping = false; lasso = null; ensureGuide(); show(); },
+    leave() { cropping = false; lasso = null; ensureGuide(); saveDraft(); },
     down(e, p) {
       if (!state.hasPhoto || !photoImg) return;
+      if (cropping) {
+        if (lasso || pts.size) return;
+        pts.set(e.pointerId, p);
+        const cm = toCm(p); lasso = [cm.x, cm.y]; buzz(5);
+        return;
+      }
       pts.set(e.pointerId, p);
-      start = { pts: new Map([...pts].map(([k, v]) => [k, { ...v }])), photo: { ...state.photo } };
+      start = snap();
     },
     move(e, p) {
-      if (!pts.has(e.pointerId) || !start) return;
+      if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, p);
+      if (cropping) {
+        if (!lasso) return;
+        const cm = toCm(p), n = lasso.length;
+        if (Math.hypot(cm.x - lasso[n - 2], cm.y - lasso[n - 1]) >= 0.3 && n < 4000) lasso.push(cm.x, cm.y);
+        return;
+      }
+      if (!start) return;
       const ids = [...start.pts.keys()].filter(id => pts.has(id));
       const k = geo.k, ph = start.photo;
       if (ids.length >= 2) {
@@ -225,22 +255,27 @@ const photoStep = (() => {
         const p0 = start.pts.get(ids[0]), p1 = pts.get(ids[0]);
         state.photo = { x: ph.x + (p1.x - p0.x) / k, y: ph.y + (p1.y - p0.y) / k, w: ph.w };
       }
-      regen();
     },
     up(e) {
       pts.delete(e.pointerId);
-      start = pts.size ? { pts: new Map([...pts].map(([k, v]) => [k, { ...v }])), photo: { ...state.photo } } : null;
-      if (!pts.size) saveDraft();
+      if (cropping) {
+        if (!lasso) return;
+        const line = lasso; lasso = null;
+        if (line.length < 12 || polyArea(line) < 9) {
+          tone(300, 240, 0.15, 0.12, 'triangle'); buzz([15, 40, 15]);
+          setMsg('조금 더 크게 둘러 주세요. 주인공 둘레를 빙 돌아 처음 자리까지 그려요');
+          return;
+        }
+        setCrop(line); ensureGuide(); saveDraft();
+        tone(880, 1320, 0.1, 0.15); buzz(10); show();
+        return;
+      }
+      start = pts.size ? snap() : null;
+      if (!pts.size) { saveDraft(); regen(); }
     },
     draw(dt) {
       light = lerp(light, lightTo, Math.min(1, dt * 3));
-      drawBoard({ guide: state.hasPhoto ? 0.9 * light : 0 });
-      if (state.hasPhoto && photoImg) {
-        const r = photoRect(geo.k);
-        ctx.save(); ctx.beginPath(); ctx.rect(geo.ox, geo.oy, geo.B, geo.B); ctx.clip();
-        ctx.globalAlpha = 0.18 * light; ctx.drawImage(photoImg, geo.ox + r.x, geo.oy + r.y, r.w, r.h);
-        ctx.restore();
-      }
+      drawBoard({});
       // 어두운 작업실 + 빔프로젝터 빛
       ctx.fillStyle = `rgba(20, 16, 12, ${0.5 * light})`; ctx.fillRect(0, 0, W, H);
       if (light > 0.01) {
@@ -250,25 +285,31 @@ const photoStep = (() => {
         // 빛이 나오는 프로젝터
         ctx.fillStyle = '#3a342e'; ctx.beginPath(); ctx.roundRect(cx - 22, H - 18, 44, 16, 4); ctx.fill();
         ctx.fillStyle = `rgba(255, 245, 210, ${light})`; ctx.beginPath(); ctx.arc(cx, H - 10, 4, 0, TAU); ctx.fill();
-        // 밑그림 다시 밝게(어두운 막 위로)
-        ctx.globalAlpha = 0.55 * light;
-        drawGuideOnly();
-        ctx.globalAlpha = 1;
+        if (cropping) {
+          // 오리는 중: 사진 전체를 비추고, 자른 둘레 바깥은 어둡게
+          drawPhoto(0.8 * light, true);
+          const { k, ox, oy, B } = geo, line = lasso || cropCm();
+          if (line && line.length >= 6) {
+            ctx.save();
+            ctx.beginPath(); ctx.rect(ox, oy, B, B);
+            for (let n = 0; n < line.length; n += 2) ctx[n ? 'lineTo' : 'moveTo'](ox + line[n] * k, oy + line[n + 1] * k);
+            ctx.closePath();
+            if (!lasso) { ctx.fillStyle = 'rgba(20, 16, 12, .55)'; ctx.fill('evenodd'); }
+            if (lasso) { ctx.beginPath(); for (let n = 0; n < line.length; n += 2) ctx[n ? 'lineTo' : 'moveTo'](ox + line[n] * k, oy + line[n + 1] * k); }
+            else polyPath(ctx, line, k, ox, oy);
+            ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255, 255, 255, .9)'; ctx.lineJoin = 'round';
+            ctx.stroke();
+            ctx.lineWidth = 2; ctx.strokeStyle = '#c0475a'; ctx.setLineDash([8, 6]); ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          drawProjection(0.75 * light, 0.85 * light);   // 원본을 반투명하게, 켰으면 단순화도
+        }
       }
       drawHoleMark();
     }
   };
 })();
-function drawGuideOnly() {
-  if (!state.guide) return;
-  const { k, ox, oy } = geo, N = boardN();
-  for (let n = 0; n < state.guide.length; n++) {
-    const ch = state.guide[n];
-    if (ch === '.') continue;
-    ctx.fillStyle = YARN[ch.charCodeAt(0) - 97].hex;
-    ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k + 0.5, k + 0.5);
-  }
-}
 
 /* ===== 5. 터프팅 건 ===== */
 const gunStep = (() => {
@@ -318,7 +359,7 @@ const gunStep = (() => {
       return;
     }
     setMsg(msg || '지금 보이는 쪽은 원단 뒷면이에요. 실을 고르고 꾹 누른 채 움직이면 실이 박혀요. 털은 반대쪽 앞면으로 올라와요');
-    setExtra(threadBar(), priceLine(), holeNote());
+    setExtra(threadBar(), priceLine(), el('div', { class: 'chips' }, guideToggle(() => show())), holeNote());
     setActions([
       { label: '되돌리기', kind: 'light', disabled: !state.strokes.length, on: undo },
       { label: '뒤집어서 확인하기', on: finish }
@@ -410,7 +451,7 @@ const gunStep = (() => {
     return true;
   }
   return {
-    enter() { startSlots(); cur = clamp(cur, 0, state.slots.length - 1); warned = false; phase = 'shoot'; flipT = -1; show(); },
+    enter() { ensureGuide(); startSlots(); cur = clamp(cur, 0, state.slots.length - 1); warned = false; phase = 'shoot'; flipT = -1; show(); },
     leave() { gunSound.stop(); saveDraft(); },
     down(e, p) {
       if (live || phase !== 'shoot' || flipT >= 0) return;
@@ -440,7 +481,7 @@ const gunStep = (() => {
       live = null; gunPos = null; kept = null; gunSound.stop(); yarnDirty = backDirty = true;
     },
     draw(dt) {
-      const back = () => { drawBoard({ guide: 0.32 }); drawSketch(0.45); ctx.drawImage(backLayer(), geo.ox, geo.oy, geo.B, geo.B); drawHoleMark(); };
+      const back = () => { drawBoard({ photo: 0.3, simple: 0.35 }); drawSketch(0.45); ctx.drawImage(backLayer(), geo.ox, geo.oy, geo.B, geo.B); drawHoleMark(); };
       const front = () => { drawBoard({}); ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B); drawHoleMark(); };
       if (flipT >= 0) {   // 원단 뒤집는 중
         flipT = Math.min(1, flipT + dt * 1.4);

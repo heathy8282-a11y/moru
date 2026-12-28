@@ -101,17 +101,17 @@ const sketchStep = (() => {
   const count = () => state.sketch.reduce((n, s) => n + s.length / 2, 0);
   const scratch = () => tone(2600 + Math.random() * 900, 2200, 0.025, 0.05, 'triangle');
   function show() {
-    setMsg(state.guide
+    setMsg(state.hasPhoto && photoImg
       ? '비친 모양의 경계를 따라 펜으로 선을 그어요. 그은 선은 쏠 때 밑그림으로 보여요'
       : '원단에 펜으로 쏘고 싶은 모양을 그려요. 그은 선은 쏠 때 밑그림으로 보여요');
-    setExtra(holeNote(), el('p', { class: 'small' }, '안 그려도 괜찮아요. 실물 모양에는 영향이 없어요'));
+    setExtra(el('div', { class: 'chips' }, guideToggle(show)), holeNote(), el('p', { class: 'small' }, '안 그려도 괜찮아요. 실물 모양에는 영향이 없어요'));
     setActions([
       { label: '되돌리기', kind: 'light', disabled: !state.sketch.length, on: () => { state.sketch.pop(); tone(500, 300, 0.08, 0.1); saveDraft(); show(); } },
       { label: state.sketch.length ? '다 그렸어요' : '건너뛰기', on: () => go(5) }
     ]);
   }
   return {
-    enter() { show(); },
+    enter() { ensureGuide(); show(); },
     down(e, p) {
       if (pen || count() >= MAX_PTS) { if (!pen) setMsg('선이 너무 많아요. 되돌리기로 조금 지워 주세요'); return; }
       const cm = toCm(p), N = boardN();
@@ -138,7 +138,7 @@ const sketchStep = (() => {
     },
     cancel() { if (pen) { pen = null; state.sketch.pop(); } },   // 두 번째 손가락이 닿음: 방금 그은 선은 없던 일로
     draw() {
-      drawBoard({ guide: 0.45 });
+      drawBoard({ photo: 0.45, simple: 0.5 });
       drawSketch(1);
       drawHoleMark();
       if (pen) {   // 펜

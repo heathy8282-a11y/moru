@@ -273,8 +273,17 @@ function workOrder() {
   c.font = font(20); c.fillStyle = '#6b6055'; c.fillText('완성 모습', W - 60 - box, y + box + 26);
   if (photoImg && state.hasPhoto) {
     const a = photoImg.naturalWidth / photoImg.naturalHeight, pw = a >= 1 ? box : box * a, ph = a >= 1 ? box / a : box;
-    c.drawImage(photoImg, W - 60 - box * 2 - 30 + (box - pw) / 2, y + (box - ph) / 2, pw, ph);
-    c.fillText('손님이 올린 사진', W - 60 - box * 2 - 30, y + box + 26);
+    const px0 = W - 60 - box * 2 - 30 + (box - pw) / 2, py0 = y + (box - ph) / 2;
+    c.drawImage(photoImg, px0, py0, pw, ph);
+    if (state.crop) {   // 손님이 오린 주인공 둘레
+      c.save(); c.beginPath(); c.rect(px0, py0, pw, ph); c.clip();
+      c.beginPath();
+      for (let n = 0; n < state.crop.length; n += 2) c[n ? 'lineTo' : 'moveTo'](px0 + state.crop[n] * pw, py0 + state.crop[n + 1] * ph);
+      c.closePath(); c.lineWidth = 5; c.strokeStyle = 'rgba(255, 255, 255, .9)'; c.stroke();
+      c.lineWidth = 2.5; c.strokeStyle = '#c0475a'; c.setLineDash([8, 5]); c.stroke();
+      c.restore();
+    }
+    c.fillText(state.crop ? '손님이 올린 사진 (점선 안만 사용)' : '손님이 올린 사진', W - 60 - box * 2 - 30, y + box + 26);
   }
   return cv;
 }

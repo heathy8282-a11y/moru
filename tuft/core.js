@@ -18,6 +18,9 @@ function freshState() {
     strokes: [],        // { s: 실 칸 번호, p: [x, y, x, y, ...] } 단위 cm
     guide: null,        // 사진에서 만든 색 덩어리: 칸마다 YARN 번호 문자('a'~'l') 또는 '.'
     guideColors: 3,     // 사진에서 뽑을 색 수
+    guideShow: false,   // 단순화 미리보기 켜짐 (3·4·5단계)
+    guideDetail: 0.5,   // 단순화 정도: 0 단순하게 ~ 1 자세하게
+    crop: null,         // 주인공만 오리기: 사진 기준 0~1 좌표 [u, v, ...], 없으면 안 자름
     photo: { x: 0, y: 0, w: 0 },   // 사진 가운데 위치와 폭(cm)
     hasPhoto: false, punch: false, room: 0,
     shave: null,        // 길이 조절: 칸마다 '1'이면 짧게 밀기, '0'이면 길게 남기기
@@ -128,6 +131,9 @@ function loadDraft() {
     const N = CONFIG.products[d.product].board;
     s.guide = !move && typeof d.guide === 'string' && d.guide.length === N * N && /^[a-l.]+$/.test(d.guide) ? d.guide : null;
     s.guideColors = clamp(d.guideColors | 0 || 3, 1, CONFIG.maxColors);
+    s.guideShow = d.guideShow === true;
+    s.guideDetail = Number.isFinite(d.guideDetail) ? clamp(d.guideDetail, 0, 1) : 0.5;
+    s.crop = Array.isArray(d.crop) && d.crop.length >= 6 && d.crop.length <= 400 && d.crop.length % 2 === 0 && d.crop.every(Number.isFinite) ? d.crop : null;
     const ph = d.photo || {};
     s.photo = { x: (+ph.x || 0) + move, y: (+ph.y || 0) + move, w: +ph.w || 0 };
     s.shave = !move && typeof d.shave === 'string' && d.shave.length === N * N && /^[01]+$/.test(d.shave) ? d.shave : null;
