@@ -694,15 +694,9 @@ const gunStep = (() => {
       }
       if (strands.length) drawStrands(dt);
       if (gunPos && tool === 'pull' && live) drawTongs(gunPos);
-      else if (gunPos) {           // 손가락 위 터프팅 건
-        const hex = YARN[state.slots[cur]].hex;
-        ctx.save(); ctx.translate(gunPos.x, gunPos.y); ctx.scale(zu(), zu()); ctx.translate(0, aimLifted() ? -6 : -26);   // 확대해도 손가락 크기 그대로. 건 끝을 띄웠으면 노즐 끝이 쏘는 자리
-        ctx.rotate(-0.25 + Math.sin(time * 60) * 0.03);
-        ctx.fillStyle = '#4b4640'; ctx.beginPath(); ctx.roundRect(-9, -46, 18, 40, 5); ctx.fill();
-        ctx.fillStyle = '#6b655e'; ctx.fillRect(-3, -8, 6, 14);
-        ctx.strokeStyle = hex; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -46); ctx.quadraticCurveTo(18, -70, 6, -90); ctx.stroke();
-        ctx.restore();
-      }
+      else if (gunPos) drawGun(ctx, gunPos.x, gunPos.y, {   // 손가락 위 터프팅 건 (tuft/gun.js). 바늘 끝 = 쏘는 자리
+        scale: zu(), time, firing: !!live || holding, yarn: YARN[state.slots[cur]].hex, faded: !aimLifted() && !holding
+      });
       if (swap > 0) {         // 실 갈아 끼우기 (화면 오른쪽 위, 확대와 상관없이)
         swap = Math.max(0, swap - dt * 1.6);
         ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
