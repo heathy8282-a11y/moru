@@ -96,6 +96,23 @@ function flipDraw(t, drawA, drawB, puffB = false) {
   ctx.restore();
 }
 
+/* 뒷면 안내 말풍선 (make.html #mirrorTip): 3단계 사진, 4단계 사진 없이 그리기에서 처음 한 번 */
+let tipFront = null, tipOk = null;
+function showTip(text, sub, onFront, onOk) {
+  $('mirrorTipText').textContent = text; $('mirrorTipSub').textContent = sub;
+  tipFront = onFront; tipOk = onOk; $('mirrorTip').hidden = false;
+}
+function hideTip() { $('mirrorTip').hidden = true; tipFront = tipOk = null; }
+$('mirrorFront').addEventListener('click', () => { wakeAudio(); const f = tipFront; if (f) f(); });
+$('mirrorOk').addEventListener('click', () => { wakeAudio(); tone(660, 880, 0.08, 0.12); const f = tipOk; hideTip(); if (f) f(); });
+// 좌우 뒤집기 보기: f 1 = 뒷면(좌우 뒤집힘), 0 = 앞면(원래 방향). 그 사이는 가로로 휙 도는 중
+function flipView(f, fn) {
+  const e = f * f * (3 - 2 * f), s = Math.cos(Math.PI * e), mx = geo.ox + geo.B / 2;
+  ctx.save(); ctx.translate(mx, 0); ctx.scale(s, 1); ctx.translate(-mx, 0);
+  const was = backOn; backOn = s < 0;
+  try { fn(); } finally { backOn = was; ctx.restore(); }
+}
+
 /* 작업판 그리기 도우미 */
 function drawBoard(opts = {}) {
   const { k, ox, oy, B } = geo, N = boardN();
@@ -214,7 +231,13 @@ const photoStep = (() => {
   const whoosh = () => { tone(260, 760, 0.22, 0.1, 'triangle'); tone(900, 1500, 0.12, 0.04, 'sine', 0.08); buzz(12); };
   const regen = () => scheduleGuide(() => { if (!cropping) show(); });
   /* 처음 한 번 안내 말풍선 (작업판 위) */
-  function tip(on) { $('mirrorTip').hidden = !on; }
+  const TIP = ['지금 보이는 쪽은 실을 쏘는 뒷면이에요. 털은 반대쪽인 앞면으로 나오기 때문에, 사진을 거울처럼 뒤집어 비춰야 완성품에서 원래 방향으로 보여요.',
+    '뒷면에서는 글씨가 거꾸로 보여도 괜찮아요'];
+  function tip(on) {
+    if (!on) { if (!$('mirrorTip').hidden) hideTip(); return; }
+    // "앞면에서 보기": 사진이 잘 보이게 말풍선은 닫고 앞면으로 (돌아가기는 아래 버튼)
+    showTip(TIP[0], TIP[1], () => { tipDone(); toggleFront(); }, () => { state.mirrorTip = true; saveDraft(); });
+  }
   function tipDone() { state.mirrorTip = true; saveDraft(); tip(false); }
   function toggleFront() {
     if (!state.hasPhoto || !photoImg || flipping() || cropping) return;
@@ -222,9 +245,6 @@ const photoStep = (() => {
     pts.clear(); start = null;
     whoosh(); show();
   }
-  // 말풍선의 "앞면에서 보기": 사진이 잘 보이게 말풍선은 닫고 앞면으로 (돌아가기는 아래 버튼)
-  $('mirrorFront').addEventListener('click', () => { wakeAudio(); tipDone(); toggleFront(); });
-  $('mirrorOk').addEventListener('click', () => { wakeAudio(); tone(660, 880, 0.08, 0.12); tipDone(); });
   function colorChips() {
     const wrap = el('div', { class: 'chips', role: 'group', 'aria-label': '사진에서 뽑을 색 수' });
     for (let n = 1; n <= CONFIG.maxColors; n++) {
@@ -408,8 +428,7 @@ const photoStep = (() => {
         ctx.fillStyle = '#3a342e'; ctx.beginPath(); ctx.roundRect(cx - 22, H - 18, 44, 16, 4); ctx.fill();
         ctx.fillStyle = `rgba(255, 245, 210, ${light})`; ctx.beginPath(); ctx.arc(cx, H - 10, 4, 0, TAU); ctx.fill();
         // 비친 사진: 가로 폭이 cos로 줄었다가 뒤집혀 다시 펴짐 (f 1이면 작업판 가운데 기준 좌우 반전)
-        const e = f * f * (3 - 2 * f), s = Math.cos(Math.PI * e), mx = geo.ox + geo.B / 2;
-        ctx.save(); ctx.translate(mx, 0); ctx.scale(s, 1); ctx.translate(-mx, 0);
+        flipView(f, () => {
         if (cropping) {
           // 오리는 중: 사진 전체를 비추고, 자른 둘레 바깥은 어둡게
           drawPhoto(0.8 * light, true);
@@ -430,7 +449,7 @@ const photoStep = (() => {
         } else {
           drawProjection(0.75 * light, 0.85 * light);   // 원본을 반투명하게, 켰으면 단순화도
         }
-        ctx.restore();
+        });
       }
       drawHoleMark();
       if (state.hasPhoto && photoImg) sideTag(f >= 0.5 ? '뒷면 · 실 쏘는 쪽' : view === 'front' ? '앞면 · 털 쪽' : '원래 사진', f >= 0.5);

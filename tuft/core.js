@@ -24,6 +24,7 @@ function freshState() {
     photo: { x: 0, y: 0, w: 0 },   // 사진 가운데 위치와 폭(cm)
     hasPhoto: false, punch: false, room: 0,
     mirrorTip: false,   // 3단계 "사진을 좌우로 뒤집어 비춰요" 안내를 이미 봤음
+    sketchTip: false,   // 4단계 "뒷면에 그린 그림은 앞면에서 좌우가 바뀌어요" 안내를 이미 봤음
     shave: null,        // 길이 조절: 칸마다 '1'이면 짧게 밀기, '0'이면 길게 남기기
     sketch: [],         // 4단계 연필 선: [x, y, x, y, ...] 단위 cm (쏠 때 보는 안내선, 실물에는 영향 없음)
     dots: [],           // 펀치니들 고리: [x, y, 실 번호, 묶음 번호]
@@ -213,6 +214,7 @@ function loadDraft() {
     if (move && s.step > 9) s.step = 9;   // 바깥 둘레를 아직 안 오렸으니 마감부터
     s.hasPhoto = !!d.hasPhoto; s.punch = s.dots.length > 0; s.room = clamp(d.room | 0, 0, 2);
     s.mirrorTip = d.mirrorTip === true;
+    s.sketchTip = d.sketchTip === true;
     return s;
   } catch (e) { return null; }
 }

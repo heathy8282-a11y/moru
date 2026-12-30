@@ -103,7 +103,27 @@ const sketchStep = (() => {
   const scratch = () => tone(2600 + Math.random() * 900, 2200, 0.025, 0.05, 'triangle');
   const copy = () => state.sketch.map(s => s.slice());
   function remember() { history.push(copy()); if (history.length > 30) history.shift(); }
+  // 뒷면에 그리므로 완성품(앞면)에서는 좌우가 바뀜. "앞면에서 보기"로 확인 (f 1 뒷면, 0 앞면, 그 사이는 휙 도는 중)
+  let view = 'back', f = 1;
+  const turning = () => Math.abs(f - (view === 'back' ? 1 : 0)) > 0.001;
+  const flipNote = () => el('p', { class: 'small tip' }, '뒷면에 그리는 거라 완성품에서는 좌우가 바뀌어 나와요. 글씨는 거꾸로 써야 해요');
+  function toggleFront() {
+    if (turning() || pen || erasing) return;
+    view = view === 'back' ? 'front' : 'back';
+    tone(260, 760, 0.22, 0.1, 'triangle'); tone(900, 1500, 0.12, 0.04, 'sine', 0.08); buzz(12);
+    show();
+  }
+  function tipDone() { state.sketchTip = true; saveDraft(); if (!$('mirrorTip').hidden) hideTip(); }
   function show(msg) {
+    if (view === 'front') {
+      setMsg('앞면에서 본 모습이에요. 완성품에서는 이 방향으로 나와요');
+      setExtra(el('p', { class: 'small' }, '보기만 바뀌어요. 그리기는 뒷면으로 돌아가서 해요'), holeNote());
+      setActions([
+        { label: '뒷면으로 돌아가기', kind: 'light', on: toggleFront },
+        { label: state.sketch.length ? '다 그렸어요' : '건너뛰기', on: () => go(5) }
+      ]);
+      return;
+    }
     setMsg(msg || (tool === 'pen'
       ? '얼굴 윤곽, 눈·코처럼 꼭 지킬 곳만 연필로 표시해요'
       : '지우개로 지울 선을 문질러요'));
@@ -112,8 +132,9 @@ const sketchStep = (() => {
         type: 'button', class: 'chip tool', 'aria-pressed': String(tool === k),
         on: () => { tool = k; tone(600, 700, 0.05, 0.1); show(); }
       }, name)),
-      guideToggle(() => show()));
-    setExtra(tools, holeNote(), el('p', { class: 'small' }, '스케치는 쏠 때 보는 안내선이에요. 실제로 쏜 색과 자리대로 만들어요. 안 그려도 괜찮아요'));
+      guideToggle(() => show()),
+      el('button', { type: 'button', class: 'chip', on: () => { tipDone(); toggleFront(); } }, '앞면에서 보기'));
+    setExtra(tools, flipNote(), holeNote(), el('p', { class: 'small' }, '스케치는 쏠 때 보는 안내선이에요. 실제로 쏜 색과 자리대로 만들어요. 안 그려도 괜찮아요'));
     setActions([
       { label: '되돌리기', kind: 'light', disabled: !history.length, on: () => { state.sketch = history.pop(); tone(500, 300, 0.08, 0.1); saveDraft(); show(); } },
       { label: state.sketch.length ? '다 그렸어요' : '건너뛰기', on: () => go(5) }
@@ -145,15 +166,21 @@ const sketchStep = (() => {
   }
   return {
     enter() {
-      ensureGuide(); history = []; tool = 'pen'; pen = null; erasing = null;
+      ensureGuide(); history = []; tool = 'pen'; pen = null; erasing = null; view = 'back'; f = 1;
       show(state.sketch.length ? '그려 둔 스케치예요. 더 고치거나 다 그렸어요를 눌러요' : null);
+      if (!state.hasPhoto && !state.sketchTip) {   // 사진 없이 왔으면 처음 한 번
+        showTip('지금 그리는 쪽은 실을 쏘는 뒷면이에요. 털은 반대쪽인 앞면으로 나오기 때문에, 여기서 그린 그림은 완성품에서 좌우가 바뀌어 나와요.',
+          '글씨는 거꾸로 써야 해요. "앞면에서 보기"로 완성품 방향을 언제든 확인할 수 있어요',
+          () => { tipDone(); toggleFront(); }, () => { state.sketchTip = true; saveDraft(); });
+      }
     },
-    leave() { pen = null; erasing = null; saveDraft(); },
+    leave() { pen = null; erasing = null; view = 'back'; f = 1; if (!$('mirrorTip').hidden) hideTip(); saveDraft(); },
     canZoom() { return true; },
     aim() { return true; },   // 건 끝 띄우기·손떨림 보정 (aim.js)
-    back() { return true; },  // 뒷면이라 좌우를 뒤집어 보여 줌 (steps.js withBack)
+    back() { return view === 'back' && !turning(); },  // 뒷면이라 좌우를 뒤집어 보여 줌, 손가락 자리도 (zoom.js)
     down(e, p) {
-      if (pen || erasing) return;
+      if (pen || erasing || view !== 'back' || turning()) return;
+      if (!$('mirrorTip').hidden) tipDone();   // 그리기 시작하면 말풍선은 닫음
       const cm = toCm(p), N = boardN();
       if (cm.x < 0 || cm.y < 0 || cm.x > N || cm.y > N) return;
       if (tool === 'eraser') {
@@ -200,8 +227,10 @@ const sketchStep = (() => {
       if (pen) { pen = null; state.sketch.pop(); history.pop(); }
       if (erasing) { state.sketch = erasing.before; erasing = null; }
     },
-    draw() {
-      withBack(() => {   // 실을 쏘는 뒷면: 비친 사진과 스케치가 좌우로 뒤집혀 보임
+    draw(dt) {
+      const target = view === 'back' ? 1 : 0;
+      if (dt > 0 && f !== target) f = target > f ? Math.min(target, f + dt * 1.9) : Math.max(target, f - dt * 1.9);
+      flipView(f, () => {   // 실을 쏘는 뒷면: 비친 사진과 스케치가 좌우로 뒤집혀 보임. 앞면에서 보기면 원래 방향
         drawBoard({ photo: 0.45, simple: 0.5 });
         drawSketch(1);
         drawHoleMark();
@@ -211,6 +240,7 @@ const sketchStep = (() => {
           ctx.beginPath(); ctx.arc(erasing.p.x, erasing.p.y, ERASE_R * geo.k, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
         }
       });
+      if (!zoomed()) sideTag(f >= 0.5 ? '뒷면 · 실 쏘는 쪽' : '앞면 · 털 쪽', f >= 0.5);
     }
   };
 })();
