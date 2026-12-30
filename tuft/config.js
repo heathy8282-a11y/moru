@@ -8,6 +8,9 @@ const CONFIG = {
     extraColor: 3000,    // 4번째, 5번째 실 색마다
     punch: 5000          // 펀치니들 포인트
   },
+  // 앞면 털이 쏜 폭보다 바깥으로 퍼지는 정도(cm). 양쪽 털이 만나 덮는 틈 ≈ 2배
+  // 길게: 5~6mm 틈까지 덮이고 1cm 틈은 3~4mm 살짝 비어 보임 / 짧게 민 곳: 2~3mm 틈만 덮임
+  pile: { long: 0.33, short: 0.16 },
   baseColors: 3,         // 기본 가격에 들어 있는 실 색 수
   maxColors: 5,          // 고를 수 있는 실 색 최대 수
   products: {

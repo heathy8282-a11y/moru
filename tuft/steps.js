@@ -29,12 +29,55 @@ function backLayer() {   // 뒷면(실땀) 화면용
   if (backDirty) { renderBack(backCv, geo.k * lsc()); backDirty = false; }
   return backCv;
 }
-// 원단 뒤집기: t 0→1 동안 가로로 납작해졌다 펴짐. 앞 절반은 drawA, 뒤 절반은 drawB
-function flipDraw(t, drawA, drawB) {
-  const { ox, oy, B } = geo, sx = Math.max(0.02, Math.abs(Math.cos(Math.PI * t))), lift = Math.sin(Math.PI * t) * 16;
-  ctx.save();
-  ctx.translate(ox + B / 2, oy + B / 2 - lift); ctx.scale(sx, 1); ctx.translate(-(ox + B / 2), -(oy + B / 2));
-  (t < 0.5 ? drawA : drawB)();
+// 원단 뒤집기: 카드 넘기듯 세로축으로 돌아감. t 0→1, 앞 절반은 drawA, 뒤 절반은 drawB
+// 면을 한 번 그린 뒤 그 자리를 잘라 와서 세로 띠로 나눠 원근(가까운 쪽 크게)과 그림자를 줌
+// puffB: 뒤 면이 털 쪽이면 다 넘어갈 때 털이 살짝 부풀었다 가라앉음
+const flipCv = document.createElement('canvas');
+function flipDraw(t, drawA, drawB, puffB = false) {
+  const { ox, oy, B } = geo, m = 14, a = t < 0.5 ? Math.PI * t : Math.PI * (t - 1);   // 면이 기운 각도 (-90°~90°)
+  const T = ctx.getTransform();
+  const sx = T.a * (ox - m) + T.e, sy = T.d * (oy - m) + T.f, ss = Math.ceil(T.a * (B + m * 2));
+  // 1) 면 그리기 → 잘라 오기
+  ctx.save(); (t < 0.5 ? drawA : drawB)(); ctx.restore();
+  if (flipCv.width !== ss) flipCv.width = flipCv.height = ss;
+  const f = flipCv.getContext('2d');
+  f.clearRect(0, 0, ss, ss); f.drawImage(canvas, sx, sy, ss, ss, 0, 0, ss, ss);
+  // 2) 바탕을 다시 칠하고 띠로 나눠 그림
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const lift = Math.sin(Math.PI * t) * 16 * T.d, cx = sx + ss / 2, cy = sy + ss / 2 - lift;
+  const cos = Math.max(0.015, Math.cos(a)), sin = Math.sin(a), P = 0.22;      // P: 원근 세기
+  const puff = puffB && t > 0.85 ? 1 + (1 - t) / 0.15 * 0.03 : 1;
+  const half = ss / 2 * puff;
+  // 바닥 그림자 (들릴수록 옅고 넓게)
+  ctx.fillStyle = `rgba(60, 45, 30, ${0.18 - Math.sin(Math.PI * t) * 0.08})`;
+  ctx.beginPath(); ctx.ellipse(sx + ss / 2, sy + ss + 6 * T.d, half * Math.max(cos, 0.25), 8 * T.d, 0, 0, TAU); ctx.fill();
+  const N = 40, xAt = u => cx + u * half * cos / (1 + u * sin * P), hAt = u => half / (1 + u * sin * P);
+  // 사다리꼴 테두리로 잘라서 띠 끝이 계단처럼 안 보이게
+  ctx.save(); ctx.beginPath();
+  for (let i = 0; i <= N; i++) { const u = -1 + 2 * i / N; ctx.lineTo(xAt(u), cy - hAt(u)); }
+  for (let i = N; i >= 0; i--) { const u = -1 + 2 * i / N; ctx.lineTo(xAt(u), cy + hAt(u)); }
+  ctx.closePath(); ctx.clip();
+  for (let i = 0; i < N; i++) {
+    const u0 = -1 + 2 * i / N, u1 = -1 + 2 * (i + 1) / N;
+    const x0 = xAt(u0), x1 = xAt(u1), h = Math.max(hAt(u0), hAt(u1));
+    if (Math.abs(x1 - x0) < 0.2) continue;
+    ctx.drawImage(flipCv, i * ss / N, 0, ss / N + 0.5, ss, Math.min(x0, x1), cy - h, Math.abs(x1 - x0) + 0.5, h * 2);
+  }
+  // 기울수록 어둡게, 먼 쪽이 더 어둡게 (한 번에 칠해서 띠 줄무늬가 안 생기게)
+  const base = (1 - cos) * 0.42, xl = xAt(-1), xr = xAt(1);
+  if (base > 0.01 && Math.abs(xr - xl) > 1) {
+    const g = ctx.createLinearGradient(xl, 0, xr, 0);
+    g.addColorStop(0, `rgba(30, 22, 14, ${clamp(base - sin * 0.12, 0, 0.6)})`);
+    g.addColorStop(1, `rgba(30, 22, 14, ${clamp(base + sin * 0.12, 0, 0.6)})`);
+    ctx.fillStyle = g; ctx.fillRect(Math.min(xl, xr), cy - half * 2, Math.abs(xr - xl), half * 4);
+  }
+  ctx.restore();
+  // 원단 두께: 가까운 쪽 옆면
+  if (cos < 0.97) {
+    const ue = sin > 0 ? -1 : 1, xe = xAt(ue), he = hAt(ue), wEdge = (1 - cos) * 5 * T.a;
+    ctx.fillStyle = '#d9ccb0'; ctx.fillRect(xe - (ue < 0 ? wEdge : 0), cy - he, wEdge, he * 2);
+  }
   ctx.restore();
 }
 
@@ -495,7 +538,9 @@ const gunStep = (() => {
     const idx = Math.max(0, pp.length / 2 - 2), fresh = claimLive(own, live, idx);
     if (isPull(live)) { pullCells(c, k, fresh); return true; }
     stampBackLive(c, k, live, idx, before, ownMap());
-    yarnDirty = true;   // 앞면 털은 뒤집을 때 다시 그림
+    // 앞면도 새 구간의 땀만 한 장에 더함. 한 장이 낡았거나(크기 바뀜 등) 펀치니들 고리가 있으면 나중에 전체를 다시 그림
+    if (!yarnDirty && yarnCv.width === Math.ceil(geo.B * lsc()) && !(state.dots && state.dots.length)) stampFrontLive(yarnCv.getContext('2d'), k, live, idx, before, ownMap());
+    else yarnDirty = true;
     // 손가락이 지나간 길(직전 점 → 지금 점) 가운데가 쏘기 전부터 실이 있던 곳이면 겹친 것
     const M = boardN() * SUB, px = pp[pp.length - 4] ?? x, py = pp[pp.length - 3] ?? y;
     const steps = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 0.1));
@@ -560,6 +605,42 @@ const gunStep = (() => {
     ctx.strokeStyle = tw ? '#b9c0c6' : '#8d939a'; ctx.lineWidth = Wd; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-open, 0); ctx.lineTo(-7, -L); ctx.moveTo(open, 0); ctx.lineTo(7, -L); ctx.stroke();
     ctx.fillStyle = '#6b655e'; ctx.beginPath(); ctx.arc(0, -L, 5, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  /* ----- 쏘는 동안 앞면 미리보기 창 -----
+     화면 구석에 작게: 뒤에서 쏜 실이 앞면에서 털로 어떻게 풍성해지는지 바로 보임
+     건 끝이나 손가락이 다가가면 다른 구석으로 피함 */
+  const preview = { a: 0, until: 0, x: -1, y: 0, fullAt: 0 };
+  function drawPreview(dt) {
+    const now = performance.now(), busy = !!live || holding;
+    if (busy) preview.until = now + 1200;
+    preview.a = clamp(preview.a + (now < preview.until ? dt * 5 : -dt * 3), 0, 1);
+    if (preview.a <= 0) { preview.x = -1; return; }
+    const S = mapSize(), pad = 10, box = { w: S + 8, h: S + 26 };
+    // 피할 곳: 건 끝(화면 좌표)과 손가락
+    const T = ctx.getTransform(), avoid = [];
+    if (gunPos) avoid.push({ x: (T.a * gunPos.x + T.e) / dpr, y: (T.d * gunPos.y + T.f) / dpr });
+    if (aim.finger) avoid.push(aim.finger);
+    const spots = [{ x: W - box.w - pad, y: pad }, zoomed() ? { x: pad, y: H - box.h - pad } : { x: pad, y: pad }];
+    const near = sp => avoid.some(q => q.x > sp.x - 30 && q.x < sp.x + box.w + 30 && q.y > sp.y - 30 && q.y < sp.y + box.h + 30);
+    const want = near(spots[0]) && !near(spots[1]) ? spots[1] : spots[0];
+    if (preview.x < 0) { preview.x = want.x; preview.y = want.y; }
+    else { const f = Math.min(1, dt * 10); preview.x += (want.x - preview.x) * f; preview.y += (want.y - preview.y) * f; }
+    // 앞면 한 장: 전체를 다시 그려야 할 때(실 뽑기 등)는 쏘는 동안 0.3초에 한 번만
+    let layer = yarnCv;
+    if (!yarnDirty || !busy || now - preview.fullAt >= 300) { if (yarnDirty) preview.fullAt = now; layer = yarnLayer(); }
+    const x = preview.x, y = preview.y;
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalAlpha = preview.a;
+    ctx.shadowColor = 'rgba(46, 41, 36, .3)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = '#f6f1e6'; ctx.beginPath(); ctx.roundRect(x, y, box.w, box.h, 10); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.save(); ctx.beginPath(); ctx.roundRect(x + 4, y + 4, S, S, 7); ctx.clip();
+    drawFabric(ctx, x + 4, y + 4, S, S, S / boardN());
+    if (layer.width) ctx.drawImage(layer, x + 4, y + 4, S, S);
+    ctx.restore();
+    ctx.font = '700 11px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#3a342e'; ctx.fillText('앞면 미리보기', x + box.w / 2, y + S + 15);
     ctx.restore();
   }
   /* ----- 영역 채우기 ----- */
@@ -668,7 +749,7 @@ const gunStep = (() => {
       if (flipT >= 0) {   // 원단 뒤집는 중
         flipT = Math.min(1, flipT + dt * 1.4);
         ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);
-        flipDraw(flipT, phase === 'shoot' ? back : front, phase === 'shoot' ? front : back);
+        flipDraw(flipT, phase === 'shoot' ? back : front, phase === 'shoot' ? front : back, phase === 'shoot');
         if (flipT >= 1) { flipT = -1; const f = flipEnd; flipEnd = null; if (f) f(); }
         return;
       }
@@ -697,6 +778,7 @@ const gunStep = (() => {
       else if (gunPos) drawGun(ctx, gunPos.x, gunPos.y, {   // 손가락 위 터프팅 건 (tuft/gun.js). 바늘 끝 = 쏘는 자리
         scale: zu(), time, firing: !!live || holding, yarn: YARN[state.slots[cur]].hex, faded: !aimLifted() && !holding
       });
+      if (dt > 0) drawPreview(dt);   // (작은 지도 찍을 때는 dt 0이라 안 그림)
       if (swap > 0) {         // 실 갈아 끼우기 (화면 오른쪽 위, 확대와 상관없이)
         swap = Math.max(0, swap - dt * 1.6);
         ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

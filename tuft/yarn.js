@@ -49,64 +49,80 @@ function drawLoop(c, x, y, k, hex, rnd, sz = 1) {
   c.restore();
 }
 
-// 건 한 줄 = 실 한 줄. 줄 폭(선 쏘기 0.8cm) 안에 작은 고리를 촘촘히 섞어 찍어 복슬하게 보이게 함
-// 폭이 넓으면(넓게 쏘기 3cm) 같은 고리를 폭에 맞춰 더 많이 찍어 같은 실처럼 보이게 함
-const STEP_CM = 0.09, LOOP_SZ = 0.62;
-const skipLoop = rnd => { rnd(); rnd(); rnd(); rnd(); };   // drawLoop가 쓰는 난수 4번
-const spreadOf = w => w / 2 - 0.2;     // 고리 가운데가 줄 가운데에서 벗어나는 최대 거리 (고리 반지름만큼 빼서 바깥 끝이 폭과 같게)
-const perStep = w => Math.max(2, Math.round(2 * w / LINE_W));
-const carry = new WeakMap();   // 획마다 다음 고리까지 남은 거리
-// 획의 점 idx → idx+1 구간에 고리를 찍음. 처음부터 다시 그려도 같은 모양이 나옴
-function stampSegment(c, k, st, idx) {
-  const p = st.p, hex = YARN[state.slots[st.s]].hex;
+/* ----- 땀(stitch): 뒷면과 앞면이 같이 쓰는 자리 -----
+   한 줄을 따라 STITCH cm마다 땀 하나. 자리는 획 방향으로 잰 값을 STITCH 단위로 맞춰서 언제 다시 그려도 같음
+   선 쏘기는 1줄, 넓게 쏘기(3cm)는 0.75cm 간격 4줄 */
+const STITCH = 0.3;
+function stitchRows(st) {
+  const W = strokeW(st), rows = Math.max(1, Math.round(W / 0.75)), w = W / rows;
+  return { rows, w, off: r => (r - (rows - 1) / 2) * w };
+}
+// 획의 점 idx → idx+1 구간의 땀마다 fn(x, y, 줄 번호, 방향 ux, uy)
+function eachStitch(st, idx, fn) {
+  const p = st.p;
   const ax = p[idx * 2], ay = p[idx * 2 + 1];
   const bx = p[idx * 2 + 2] ?? ax, by = p[idx * 2 + 3] ?? ay;
   const len = Math.hypot(bx - ax, by - ay);
-  const rnd = seeded((ax * 1000 + ay * 7919 + idx * 104729) | 0);
-  const nx = len ? -(by - ay) / len : 0, ny = len ? (bx - ax) / len : 1;
-  const w = strokeW(st), SPREAD = spreadOf(w), PER_STEP = perStep(w);
-  let d = idx === 0 ? 0 : (carry.get(st) ?? 0);
-  if (len === 0 && idx === 0) {          // 콕 한 번: 동그란 털 한 송이
-    for (let i = 0, n = Math.round(9 * (w / LINE_W) ** 2); i < n; i++) {
-      const a = rnd() * TAU, r = Math.sqrt(rnd()) * SPREAD, x = ax + Math.cos(a) * r, y = ay + Math.sin(a) * r;
-      if (loopHere(x, y, st.s)) drawLoop(c, x * k, y * k, k, hex, rnd, LOOP_SZ);
-      else skipLoop(rnd);
-    }
+  const ux = len ? (bx - ax) / len : 1, uy = len ? (by - ay) / len : 0, nx = -uy, ny = ux;
+  const R = stitchRows(st);
+  if (len === 0) {   // 콕 한 번
+    if (idx === 0) for (let r = 0; r < R.rows; r++) fn(ax + nx * R.off(r), ay + ny * R.off(r), r, ux, uy);
     return;
   }
-  for (; d <= len; d += STEP_CM) {
-    const t = len ? d / len : 0, x = lerp(ax, bx, t), y = lerp(ay, by, t);
-    for (let i = 0; i < PER_STEP; i++) {
-      const o = (rnd() * 2 - 1) * SPREAD, f = (rnd() - 0.5) * STEP_CM;   // 옆으로, 앞뒤로 조금씩 섞음
-      const lx = x + nx * o + ny * f, ly = y + ny * o - nx * f;
-      if (loopHere(lx, ly, st.s)) drawLoop(c, lx * k, ly * k, k, hex, rnd, LOOP_SZ);
-      else skipLoop(rnd);   // 안 그려도 난수는 같게 써서 다른 고리 모양이 그대로
-    }
+  const proj = ax * ux + ay * uy, start = Math.ceil(proj / STITCH) * STITCH - proj;
+  for (let d = start; d <= len + 1e-6; d += STITCH) {
+    for (let r = 0; r < R.rows; r++) { const o = R.off(r); fn(ax + ux * d + nx * o, ay + uy * d + ny * o, r, ux, uy); }
   }
-  carry.set(st, d - len);
 }
-function stampStroke(c, k, st) {
-  const n = st.p.length / 2;
-  for (let i = 0; i < Math.max(1, n - 1); i++) stampSegment(c, k, st, i);
-}
-/* ----- 겹쳐 쏜 곳, 뽑은 곳 -----
-   앞면: 털 고리 하나하나가 자기 색이 차지한 0.25cm 칸에 있을 때만 그림. 경계는 고리끼리 살짝 맞물려 빈틈 없이 폭신하게
-   뒷면: 색마다 그 색이 차지한 칸 모양으로 또렷하게 오림 */
-let loopOwn = null;   // renderYarn 하는 동안만 칸 기록
-function loopHere(x, y, s) {
-  if (!loopOwn) return true;
+const stitchSeed = (x, y, r, s) => (Math.round(x * 100) * 92821 + Math.round(y * 100) * 7919 + r * 104729 + s * 613) | 0;
+const cellOf = (x, y) => {
   const M = boardN() * SUB, u = Math.floor(x * SUB), v = Math.floor(y * SUB);
-  return u >= 0 && v >= 0 && u < M && v < M && loopOwn[v * M + u] === s;
+  return u >= 0 && v >= 0 && u < M && v < M ? v * M + u : -1;
+};
+
+/* ----- 앞면: 땀 하나가 옆으로 퍼진 털 뭉치 -----
+   털은 그 색이 차지한 폭보다 PILE 퍼짐(cm)만큼 더 바깥까지 퍼져서 작은 틈을 덮음 (긴 털은 더, 민 털은 덜) */
+const pileSpread = () => shortPile ? CONFIG.pile.short : CONFIG.pile.long;
+const LOOPS_PER_TUFT = 7, LOOP_SZ = 0.62;
+function drawTuft(c, x, y, k, hex, half, rnd) {
+  const Rt = half + pileSpread(), loopR = (shortPile ? 0.17 : 0.3) * LOOP_SZ;
+  // 바닥: 기존 털 "뒤"로 깔아서 털 사이 바닥이 비지 않게
+  c.save(); c.globalCompositeOperation = 'destination-over';
+  c.fillStyle = shade(hex, -0.3);
+  c.beginPath(); c.arc(x * k, y * k, (Rt - 0.02 - rnd() * 0.04) * k, 0, TAU); c.fill();   // 바닥은 퍼짐 끝까지 → 틈을 확실히 덮음
+  c.restore();
+  for (let i = 0; i < LOOPS_PER_TUFT; i++) {
+    const a = rnd() * TAU, r = Math.pow(rnd(), 0.6) * Math.max(0, Rt - loopR);   // 가운데는 촘촘, 바깥은 성기게
+    drawLoop(c, (x + Math.cos(a) * r) * k, (y + Math.sin(a) * r) * k, k, hex, rnd, LOOP_SZ);
+  }
+}
+// ok(칸 번호): 이 땀을 그릴지 (그 색이 차지한 칸인지)
+function stampFront(c, k, st, idx, ok) {
+  const hex = YARN[state.slots[st.s]].hex, half = stitchRows(st).w / 2 - 0.1;
+  eachStitch(st, idx, (x, y, r) => {
+    const n = cellOf(x, y);
+    if (n < 0 || !ok(n)) return;
+    drawTuft(c, x, y, k, hex, half, seeded(stitchSeed(x, y, r, st.s)));
+  });
+}
+function stampStroke(c, k, st, own) {
+  const n = st.p.length / 2;
+  for (let i = 0; i < Math.max(1, n - 1); i++) stampFront(c, k, st, i, m => own[m] === st.s);
 }
 // 털 전체를 다시 그림 (되돌리기, 화면 크기 바뀜, 색 바꿈)
 function renderYarn(cv, k) {
   const c = cv.getContext('2d');
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
-  loopOwn = ownMap();
-  c.save(); clipArea(c, k);
-  for (const st of state.strokes) if (!isPull(st) && st.s >= 0) stampStroke(c, k, st);
+  const own = ownMap();
+  c.save(); clipArea(c, k, 0.4);
+  for (const st of state.strokes) if (!isPull(st) && st.s >= 0) stampStroke(c, k, st, own);
   c.restore();
-  loopOwn = null;
+}
+// 쏘는 중 앞면: 이번 구간에서 새로 차지한 칸의 땀만 한 장에 더함 (다 쏜 곳은 그대로 둬서 가벼움)
+function stampFrontLive(c, k, st, idx, before, own) {
+  c.save(); clipArea(c, k, 0.4);
+  stampFront(c, k, st, idx, n => own[n] === st.s && (!before || before[n] === -1));
+  c.restore();
 }
 // 그 색이 차지한 칸을 가로 줄 단위로 묶어 오리기 틀로 (경계에 실선이 안 보이게 살짝 넓힘)
 function clipOwned(c, k, col) {
@@ -122,32 +138,21 @@ function clipOwned(c, k, col) {
 
 /* ===== 뒷면: 건을 쏜 쪽. 털 대신 촘촘히 박힌 실땀이 보임 ===== */
 // 좌우 반전은 하지 않음 (화면은 앞면 기준, 실물은 공방이 뒤집어 쏨)
+// 실땀: 땀마다 납작한 실 조각 하나 (점선처럼 끊김). 줄 사이와 땀 사이로 원단 바탕이 보임
+const BACK_LEN = 0.24, BACK_W = 0.17;   // 땀 조각 길이·굵기(cm). 땀 사이 약 0.06cm 틈
 function stampBackSegment(c, k, st, idx) {
-  const p = st.p, hex = YARN[state.slots[st.s]].hex;
-  const ax = p[idx * 2], ay = p[idx * 2 + 1];
-  const bx = p[idx * 2 + 2] ?? ax, by = p[idx * 2 + 3] ?? ay;
-  const len = Math.hypot(bx - ax, by - ay);
-  const nx = len ? -(by - ay) / len : 0, ny = len ? (bx - ax) / len : 1;
-  const ux = len ? (bx - ax) / len : 1, uy = len ? (by - ay) / len : 0;
+  const hex = YARN[state.slots[st.s]].hex, dark = shade(hex, -0.12), lite = shade(hex, 0.25);
   c.lineCap = 'round';
-  // 실땀 한 줄 폭 0.62cm. 넓게 쏘기는 여러 줄을 틈 없이 붙여 쏜 모습
-  const W = strokeW(st), rows = Math.max(1, Math.round(W / 0.75)), w = W === LINE_W ? LINE_W * 0.78 : W / rows;
-  const start = Math.ceil(((ax * ux + ay * uy) / 0.3)) * 0.3 - (ax * ux + ay * uy);   // 위치에 따라 고정된 간격
-  for (let r = 0; r < rows; r++) {
-    const o = (r - (rows - 1) / 2) * w;
-    const x1 = (ax + nx * o) * k, y1 = (ay + ny * o) * k, x2 = (bx + nx * o) * k, y2 = (by + ny * o) * k;
-    c.strokeStyle = shade(hex, -0.08); c.lineWidth = (rows > 1 ? w * 1.04 : w) * k;
-    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 + ux * 0.01, y2 + uy * 0.01); c.stroke();
-    c.strokeStyle = shade(hex, 0.22); c.lineWidth = 0.1 * k;             // 실 윗면 반짝
-    const hl = w * 0.22 * k;
-    c.beginPath(); c.moveTo(x1 - nx * hl, y1 - ny * hl); c.lineTo(x2 - nx * hl, y2 - ny * hl); c.stroke();
-    c.strokeStyle = 'rgba(40, 28, 16, .28)'; c.lineWidth = Math.max(0.6, 0.05 * k);   // 땀 자국
-    const half = w * 0.42 * k;
-    for (let d = start; d <= len; d += 0.3) {
-      const x = (ax + ux * d + nx * o) * k, y = (ay + uy * d + ny * o) * k;
-      c.beginPath(); c.moveTo(x - nx * half, y - ny * half); c.lineTo(x + nx * half, y + ny * half); c.stroke();
-    }
-  }
+  eachStitch(st, idx, (x, y, r, ux, uy) => {
+    const h = (BACK_LEN - BACK_W) / 2;   // 둥근 끝을 빼고 남는 반 길이
+    const x1 = (x - ux * h) * k, y1 = (y - uy * h) * k, x2 = (x + ux * h) * k, y2 = (y + uy * h) * k;
+    c.strokeStyle = 'rgba(40, 28, 16, .25)'; c.lineWidth = BACK_W * k;            // 원단에 눌린 그림자
+    c.beginPath(); c.moveTo(x1 + 0.03 * k, y1 + 0.05 * k); c.lineTo(x2 + 0.03 * k, y2 + 0.05 * k); c.stroke();
+    c.strokeStyle = dark; c.lineWidth = BACK_W * 0.9 * k;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    c.strokeStyle = lite; c.lineWidth = Math.max(0.6, 0.06 * k);                    // 실 윗면 반짝
+    c.beginPath(); c.moveTo(x1 + uy * 0.05 * k, y1 - ux * 0.05 * k); c.lineTo(x2 + uy * 0.05 * k, y2 - ux * 0.05 * k); c.stroke();
+  });
 }
 function renderBack(cv, k, withDots = true) {
   const c = cv.getContext('2d');
@@ -227,7 +232,14 @@ function renderPile(cv, k, live = null) {
   if (!shave || !shave.includes('1')) { renderYarn(cv, k); drawDots(c, k); return; }
   const N = boardN(), px = cv.width, L = pileLayers(px, k);
   const mask = document.createElement('canvas'); mask.width = mask.height = px;
-  const mc = mask.getContext('2d'); mc.fillStyle = '#000';
+  const mc = mask.getContext('2d'), grid = computeGrid(), e = (CONFIG.pile.long + 0.07) * k;
+  // 민 칸 + 그 옆 빈 틈(긴 털 퍼짐만큼)은 "짧게": 민 곳 털이 빈 틈으로 길게 삐져나오지 않게
+  mc.fillStyle = '#000';
+  for (let n = 0; n < shave.length; n++) if (shave[n] === '1') mc.fillRect((n % N) * k - e, Math.floor(n / N) * k - e, k + e * 2, k + e * 2);
+  // 실이 있는 안 민 칸은 정확히 "길게"
+  mc.globalCompositeOperation = 'destination-out';
+  for (let n = 0; n < shave.length; n++) if (shave[n] !== '1' && grid[n] >= 0) mc.fillRect((n % N) * k, Math.floor(n / N) * k, k, k);
+  mc.globalCompositeOperation = 'source-over';
   for (let n = 0; n < shave.length; n++) if (shave[n] === '1') mc.fillRect((n % N) * k - 0.5, Math.floor(n / N) * k - 0.5, k + 1, k + 1);
   const part = (src, op) => {
     const t = document.createElement('canvas'); t.width = t.height = px;
@@ -235,12 +247,7 @@ function renderPile(cv, k, live = null) {
     tc.globalCompositeOperation = op; tc.drawImage(mask, 0, 0);
     return t;
   };
-  // 짧게 민 곳: 털 끝이 잘린 벨벳처럼 고른 바닥색 위에 작은 점
-  const grid = computeGrid();
-  for (let n = 0; n < shave.length; n++) if (shave[n] === '1' && grid[n] >= 0) {
-    c.fillStyle = shade(YARN[state.slots[grid[n]]].hex, -0.06);
-    c.fillRect((n % N) * k - 0.3, Math.floor(n / N) * k - 0.3, k + 0.6, k + 0.6);
-  }
+  // 짧게 민 곳: 털 끝이 잘린 벨벳처럼 납작한 털 (틈은 덜 덮여 원단이 더 보임)
   c.drawImage(part(L.short, 'destination-in'), 0, 0);
   const longPart = part(L.long, 'destination-out');
   c.save();
