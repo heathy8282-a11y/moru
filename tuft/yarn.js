@@ -50,9 +50,9 @@ function drawLoop(c, x, y, k, hex, rnd, sz = 1) {
 }
 
 /* ----- 땀(stitch): 뒷면과 앞면이 같이 쓰는 자리 -----
-   한 줄을 따라 STITCH cm마다 땀 하나. 자리는 획 방향으로 잰 값을 STITCH 단위로 맞춰서 언제 다시 그려도 같음
+   한 줄을 따라 STITCH(0.45cm)마다 땀 하나. 자리는 획 방향으로 잰 값을 STITCH 단위로 맞춰서 언제 다시 그려도 같음
    선 쏘기는 1줄, 넓게 쏘기(3cm)는 0.75cm 간격 4줄 */
-const STITCH = 0.3;
+const STITCH = 0.45;
 function stitchRows(st) {
   const W = strokeW(st), rows = Math.max(1, Math.round(W / 0.75)), w = W / rows;
   return { rows, w, off: r => (r - (rows - 1) / 2) * w };
@@ -83,7 +83,7 @@ const cellOf = (x, y) => {
 /* ----- 앞면: 땀 하나가 옆으로 퍼진 털 뭉치 -----
    털은 그 색이 차지한 폭보다 PILE 퍼짐(cm)만큼 더 바깥까지 퍼져서 작은 틈을 덮음 (긴 털은 더, 민 털은 덜) */
 const pileSpread = () => shortPile ? CONFIG.pile.short : CONFIG.pile.long;
-const LOOPS_PER_TUFT = 7, LOOP_SZ = 0.62;
+const LOOPS_PER_TUFT = 10, LOOP_SZ = 0.62;
 function drawTuft(c, x, y, k, hex, half, rnd) {
   const Rt = half + pileSpread(), loopR = (shortPile ? 0.17 : 0.3) * LOOP_SZ;
   // 바닥: 기존 털 "뒤"로 깔아서 털 사이 바닥이 비지 않게
@@ -139,19 +139,18 @@ function clipOwned(c, k, col) {
 /* ===== 뒷면: 건을 쏜 쪽. 털 대신 촘촘히 박힌 실땀이 보임 ===== */
 // 좌우 반전은 하지 않음 (화면은 앞면 기준, 실물은 공방이 뒤집어 쏨)
 // 실땀: 땀마다 납작한 실 조각 하나 (점선처럼 끊김). 줄 사이와 땀 사이로 원단 바탕이 보임
-const BACK_LEN = 0.24, BACK_W = 0.17;   // 땀 조각 길이·굵기(cm). 땀 사이 약 0.06cm 틈
+const BACK_LEN = 0.4, BACK_W = 0.48;   // 땀 조각 길이·굵기(cm). 진한 테두리로 땀이 하나씩 끊겨 보임
 function stampBackSegment(c, k, st, idx) {
-  const hex = YARN[state.slots[st.s]].hex, dark = shade(hex, -0.12), lite = shade(hex, 0.25);
+  const hex = YARN[state.slots[st.s]].hex, edge = shade(hex, -0.42), body = shade(hex, -0.04), lite = shade(hex, 0.3);
   c.lineCap = 'round';
   eachStitch(st, idx, (x, y, r, ux, uy) => {
-    const h = (BACK_LEN - BACK_W) / 2;   // 둥근 끝을 빼고 남는 반 길이
+    const h = (BACK_LEN - BACK_W) / 2 + 0.01;   // 둥근 끝을 빼고 남는 반 길이
     const x1 = (x - ux * h) * k, y1 = (y - uy * h) * k, x2 = (x + ux * h) * k, y2 = (y + uy * h) * k;
-    c.strokeStyle = 'rgba(40, 28, 16, .25)'; c.lineWidth = BACK_W * k;            // 원단에 눌린 그림자
-    c.beginPath(); c.moveTo(x1 + 0.03 * k, y1 + 0.05 * k); c.lineTo(x2 + 0.03 * k, y2 + 0.05 * k); c.stroke();
-    c.strokeStyle = dark; c.lineWidth = BACK_W * 0.9 * k;
-    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
-    c.strokeStyle = lite; c.lineWidth = Math.max(0.6, 0.06 * k);                    // 실 윗면 반짝
-    c.beginPath(); c.moveTo(x1 + uy * 0.05 * k, y1 - ux * 0.05 * k); c.lineTo(x2 + uy * 0.05 * k, y2 - ux * 0.05 * k); c.stroke();
+    const line = (dx, dy, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x1 + dx, y1 + dy); c.lineTo(x2 + dx, y2 + dy); c.stroke(); };
+    line(0.03 * k, 0.06 * k, BACK_W * k, 'rgba(40, 28, 16, .3)');              // 원단에 눌린 그림자
+    line(0, 0, BACK_W * k, edge);                                               // 진한 테두리
+    line(0, 0, (BACK_W - 0.07) * k, body);                                      // 실
+    line(uy * 0.06 * k, -ux * 0.06 * k, Math.max(0.8, 0.08 * k), lite);          // 실 윗면 반짝
   });
 }
 function renderBack(cv, k, withDots = true) {
