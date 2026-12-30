@@ -151,6 +151,7 @@ const sketchStep = (() => {
     leave() { pen = null; erasing = null; saveDraft(); },
     canZoom() { return true; },
     aim() { return true; },   // 건 끝 띄우기·손떨림 보정 (aim.js)
+    back() { return true; },  // 뒷면이라 좌우를 뒤집어 보여 줌 (steps.js withBack)
     down(e, p) {
       if (pen || erasing) return;
       const cm = toCm(p), N = boardN();
@@ -200,14 +201,16 @@ const sketchStep = (() => {
       if (erasing) { state.sketch = erasing.before; erasing = null; }
     },
     draw() {
-      drawBoard({ photo: 0.45, simple: 0.5 });
-      drawSketch(1);
-      drawHoleMark();
-      if (pen) drawPencil(pen);
-      if (erasing) {   // 지우개 둘레
-        ctx.save(); ctx.lineWidth = 2 * zu(); ctx.strokeStyle = 'rgba(60, 50, 40, .7)'; ctx.fillStyle = 'rgba(255, 255, 255, .35)';
-        ctx.beginPath(); ctx.arc(erasing.p.x, erasing.p.y, ERASE_R * geo.k, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
-      }
+      withBack(() => {   // 실을 쏘는 뒷면: 비친 사진과 스케치가 좌우로 뒤집혀 보임
+        drawBoard({ photo: 0.45, simple: 0.5 });
+        drawSketch(1);
+        drawHoleMark();
+        if (pen) upright(pen.x, () => drawPencil(pen));
+        if (erasing) {   // 지우개 둘레
+          ctx.save(); ctx.lineWidth = 2 * zu(); ctx.strokeStyle = 'rgba(60, 50, 40, .7)'; ctx.fillStyle = 'rgba(255, 255, 255, .35)';
+          ctx.beginPath(); ctx.arc(erasing.p.x, erasing.p.y, ERASE_R * geo.k, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
+        }
+      });
     }
   };
 })();
@@ -283,7 +286,7 @@ const glueStep = (() => {
         if (!need[n] || wet[n] || Math.hypot(i + 0.5 - cm.x, j + 0.5 - cm.y) > BR) continue;
         wet[n] = 1; covered++; added++;
       }
-    // 본드 층에 붓 자국 (거울처럼 뒤집힌 뒷면 좌표 그대로)
+    // 본드 층에 붓 자국 (앞면 기준 좌표. 화면에서는 뒷면이라 좌우를 뒤집어 그림)
     const g = glueCv.getContext('2d'), kk = glueCv.width / N;
     g.fillStyle = '#fbfaf4';
     g.beginPath(); g.arc(cm.x * kk, cm.y * kk, BR * kk, 0, TAU); g.fill();
@@ -298,6 +301,7 @@ const glueStep = (() => {
       show();
     },
     resize() { backCv.width = 0; },
+    back() { return true; },  // 건을 쏜 뒷면이라 좌우를 뒤집어 보여 줌 (steps.js withBack)
     down(e, p) { if (dry >= 0) return; brush = p; last = toCm(p); paint(last); slosh(); buzz(6); },
     move(e, p) {
       if (!brush || dry >= 0) return;
@@ -326,38 +330,40 @@ const glueStep = (() => {
         drawFabric(b, 0, 0, px, px, k * dpr);
         b.drawImage(backLayer(), 0, 0, px, px);
       }
-      ctx.fillStyle = '#b8875a';
-      ctx.beginPath(); ctx.roundRect(ox - 12, oy - 12, B + 24, B + 24, 6); ctx.fill();
-      ctx.drawImage(backCv, ox, oy, B, B);
-      // 본드는 털이 박힌 곳에만 묻게 (뒷면 털 모양으로 가림)
-      const shine = dry >= 0 ? Math.max(0, 1 - dry / 1.6) : 1;
-      if (maskCv.width !== px) maskCv.width = maskCv.height = px;
-      const m = maskCv.getContext('2d');
-      m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, px, px);
-      m.drawImage(glueCv, 0, 0, px, px);
-      m.globalCompositeOperation = 'destination-in';
-      m.drawImage(backLayer(), 0, 0, px, px);
-      ctx.save();
-      ctx.globalAlpha = 0.3 + 0.25 * shine;            // 젖었을 때 더 하얗고, 마르면 투명해짐
-      ctx.drawImage(maskCv, ox, oy, B, B);
-      ctx.globalAlpha = 0.2 * shine;                    // 젖은 반짝임
-      ctx.drawImage(maskCv, ox - 1.5, oy - 1.5, B, B);
-      ctx.restore();
-      if (brush) {   // 붓
-        ctx.save(); ctx.translate(brush.x, brush.y); ctx.rotate(-0.4);
-        ctx.fillStyle = '#c99a5b'; ctx.beginPath(); ctx.roundRect(-5, -80, 10, 50, 4); ctx.fill();
-        ctx.fillStyle = '#9aa0a6'; ctx.fillRect(-8, -32, 16, 10);
-        ctx.fillStyle = '#f1ede2'; ctx.beginPath(); ctx.moveTo(-8, -22); ctx.lineTo(8, -22); ctx.quadraticCurveTo(4, 4, 0, 6); ctx.quadraticCurveTo(-4, 4, -8, -22); ctx.fill();
+      withBack(() => {   // 건을 쏜 뒷면: 좌우를 뒤집어 보여 줌 (말리는 시계는 아래에서 똑바로)
+        ctx.fillStyle = '#b8875a';
+        ctx.beginPath(); ctx.roundRect(ox - 12, oy - 12, B + 24, B + 24, 6); ctx.fill();
+        ctx.drawImage(backCv, ox, oy, B, B);
+        // 본드는 털이 박힌 곳에만 묻게 (뒷면 털 모양으로 가림)
+        const shine = dry >= 0 ? Math.max(0, 1 - dry / 1.6) : 1;
+        if (maskCv.width !== px) maskCv.width = maskCv.height = px;
+        const m = maskCv.getContext('2d');
+        m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, px, px);
+        m.drawImage(glueCv, 0, 0, px, px);
+        m.globalCompositeOperation = 'destination-in';
+        m.drawImage(backLayer(), 0, 0, px, px);
+        ctx.save();
+        ctx.globalAlpha = 0.3 + 0.25 * shine;            // 젖었을 때 더 하얗고, 마르면 투명해짐
+        ctx.drawImage(maskCv, ox, oy, B, B);
+        ctx.globalAlpha = 0.2 * shine;                    // 젖은 반짝임
+        ctx.drawImage(maskCv, ox - 1.5, oy - 1.5, B, B);
         ctx.restore();
-      }
-      if (blink > 0 && blinkCells.length) {   // 안 바른 곳 깜빡임
-        blink -= dt;
-        if (Math.sin(blink * 14) > 0) {
-          const N = boardN();
-          ctx.fillStyle = 'rgba(200, 60, 50, .45)';
-          for (const n of blinkCells) ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k, k);
+        if (brush) upright(brush.x, () => {   // 붓
+          ctx.save(); ctx.translate(brush.x, brush.y); ctx.rotate(-0.4);
+          ctx.fillStyle = '#c99a5b'; ctx.beginPath(); ctx.roundRect(-5, -80, 10, 50, 4); ctx.fill();
+          ctx.fillStyle = '#9aa0a6'; ctx.fillRect(-8, -32, 16, 10);
+          ctx.fillStyle = '#f1ede2'; ctx.beginPath(); ctx.moveTo(-8, -22); ctx.lineTo(8, -22); ctx.quadraticCurveTo(4, 4, 0, 6); ctx.quadraticCurveTo(-4, 4, -8, -22); ctx.fill();
+          ctx.restore();
+        });
+        if (blink > 0 && blinkCells.length) {   // 안 바른 곳 깜빡임
+          blink -= dt;
+          if (Math.sin(blink * 14) > 0) {
+            const N = boardN();
+            ctx.fillStyle = 'rgba(200, 60, 50, .45)';
+            for (const n of blinkCells) ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k, k);
+          }
         }
-      }
+      });
       if (dry >= 0) {   // 말리기: 시계 바늘이 빠르게 돎
         const before = Math.floor(dry / DRY * 12);
         dry += dt;

@@ -153,7 +153,7 @@ function workOrder() {
   const W = 1080, N = boardN(), cs = Math.floor(860 / N), gw = cs * N;
   const { grid, cut, count, edge, outer } = finalShape();
   const tplH = isMirror() ? gw + 300 : 0;                   // 받침판 본
-  const H = 290 + gw + 210 + state.slots.length * 54 + 330 + 260 + tplH;
+  const H = 290 + gw + 210 + state.slots.length * 54 + 330 + 300 + tplH;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   const font = (s, b = 400) => `${b} ${s}px "Noto Sans KR", system-ui, sans-serif`;
@@ -227,7 +227,7 @@ function workOrder() {
   }
   let y = gy + gw + 44;
   c.font = font(22); c.fillStyle = '#6b6055';
-  c.fillText(isMirror() ? '1칸 = 1cm · 굵은 선 5cm · 파란 선: 오려 낼 바깥 둘레 · 빨간 선: 오려 낼 구멍' : '1칸 = 1cm · 굵은 선 5cm · 빈 칸은 원단 그대로', 60, y);
+  c.fillText(isMirror() ? '앞면 기준 · 1칸 = 1cm · 굵은 선 5cm · 파란 선: 오려 낼 바깥 둘레 · 빨간 선: 오려 낼 구멍' : '앞면 기준 · 1칸 = 1cm · 굵은 선 5cm · 빈 칸은 원단 그대로', 60, y);
   if (isMirror()) { y += 32; c.fillText('검은 원: 거울 30cm 자리 · 점선: 처음 고른 구멍 크기', 60, y); }
   if (hasShave()) { y += 32; c.fillText('빗금 칸: 바리깡으로 짧게 밀기 · 나머지: 길게 남기고 가위로 끝만 다듬기', 60, y); }
   if (state.dots.length) { y += 32; c.fillText('흰 테두리 동그라미: 펀치니들 고리 (털 위에 봉긋하게)', 60, y); }
@@ -272,18 +272,31 @@ function workOrder() {
   c.drawImage(art, W - 60 - box, y);
   c.font = font(20); c.fillStyle = '#6b6055'; c.fillText('완성 모습', W - 60 - box, y + box + 26);
   if (photoImg && state.hasPhoto) {
+    // 원본(앞면 기준)과 좌우 반전(뒷면에서 빔프로젝터로 비춰 쏠 때) 두 장
     const a = photoImg.naturalWidth / photoImg.naturalHeight, pw = a >= 1 ? box : box * a, ph = a >= 1 ? box / a : box;
-    const px0 = W - 60 - box * 2 - 30 + (box - pw) / 2, py0 = y + (box - ph) / 2;
-    c.drawImage(photoImg, px0, py0, pw, ph);
-    if (state.crop) {   // 손님이 오린 주인공 둘레
-      c.save(); c.beginPath(); c.rect(px0, py0, pw, ph); c.clip();
-      c.beginPath();
-      for (let n = 0; n < state.crop.length; n += 2) c[n ? 'lineTo' : 'moveTo'](px0 + state.crop[n] * pw, py0 + state.crop[n + 1] * ph);
-      c.closePath(); c.lineWidth = 5; c.strokeStyle = 'rgba(255, 255, 255, .9)'; c.stroke();
-      c.lineWidth = 2.5; c.strokeStyle = '#c0475a'; c.setLineDash([8, 5]); c.stroke();
+    const shot = (x0, flip, title) => {
+      const px0 = x0 + (box - pw) / 2, py0 = y + (box - ph) / 2;
+      c.save();
+      if (flip) { c.translate(x0 * 2 + box, 0); c.scale(-1, 1); }   // 칸 가운데를 기준으로 좌우 뒤집기
+      c.drawImage(photoImg, px0, py0, pw, ph);
+      if (state.crop) {   // 손님이 오린 주인공 둘레 (사진과 같이 뒤집힘)
+        c.save(); c.beginPath(); c.rect(px0, py0, pw, ph); c.clip();
+        c.beginPath();
+        for (let n = 0; n < state.crop.length; n += 2) c[n ? 'lineTo' : 'moveTo'](px0 + state.crop[n] * pw, py0 + state.crop[n + 1] * ph);
+        c.closePath(); c.lineWidth = 5; c.strokeStyle = 'rgba(255, 255, 255, .9)'; c.stroke();
+        c.lineWidth = 2.5; c.strokeStyle = '#c0475a'; c.setLineDash([8, 5]); c.stroke();
+        c.restore();
+      }
       c.restore();
-    }
-    c.fillText(state.crop ? '손님이 올린 사진 (점선 안만 사용)' : '손님이 올린 사진', W - 60 - box * 2 - 30, y + box + 26);
+      c.lineWidth = flip ? 4 : 2; c.strokeStyle = flip ? '#7a2e2e' : 'rgba(46, 41, 36, .35)';   // 뒷면용은 진한 테두리로 구분
+      c.strokeRect(px0, py0, pw, ph);
+      c.font = font(20, 700); c.fillStyle = flip ? '#7a2e2e' : '#2e2924'; c.fillText(title, x0, y + box + 26);
+      c.font = font(18); c.fillStyle = '#6b6055';
+      c.fillText(flip ? '좌우 반전 · 뒷면에 비춰 쏠 때' : '완성품에서 보이는 방향', x0, y + box + 52);
+      if (state.crop) c.fillText('점선 안만 사용', x0, y + box + 76);
+    };
+    shot(60, false, '원본 사진 (앞면 기준)');
+    shot(360, true, '반전 사진 (뒷면 작업용)');
   }
   return cv;
 }

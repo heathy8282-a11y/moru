@@ -185,8 +185,8 @@ const lengthStep = (() => {
         ctx.save(); ctx.translate(ox + B / 2, oy + B / 2 - lift); ctx.scale(sx, 1); ctx.translate(-B / 2, -B / 2);
         ctx.fillStyle = 'rgba(40, 28, 16, .2)'; ctx.fillRect(6, 10 + lift, B, B);
         drawFabric(ctx, 0, 0, B, B, geo.k);
-        if (sx < 0) {            // 뒷면: 쏜 실땀 + 마른 본드 막 (뒤집혀 보이지 않게 한 번 더 뒤집어 그림)
-          ctx.save(); ctx.translate(B, 0); ctx.scale(-1, 1);
+        if (sx < 0) {            // 뒷면: 쏜 실땀 + 마른 본드 막 (바깥 뒤집기 덕분에 3~7단계처럼 좌우가 뒤집혀 보임)
+          ctx.save();
           drawFabric(ctx, 0, 0, B, B, geo.k);
           ctx.drawImage(backLayer(), 0, 0, B, B);
           ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'source-atop';

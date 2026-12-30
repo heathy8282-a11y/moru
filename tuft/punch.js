@@ -86,6 +86,7 @@ const punchStep = (() => {
       show();
     },
     leave() { state.punch = state.dots.length > 0; yarnDirty = backDirty = true; saveDraft(); },
+    back() { return side === 'back' && flipT < 0; },   // 뒷면: 손가락 자리를 좌우 뒤집어 받음 (zoom.js)
     down(e, p) {
       if (pos || side !== 'back' || flipT >= 0) return;
       pos = p; lastCm = toCm(p); group++; added = 0;
@@ -131,7 +132,8 @@ const punchStep = (() => {
       if (baseDirty) {            // 뒷면 실땀만 (펀치니들 땀은 아래에서 매번 그림)
         renderBack(baseCv, k * lsc(), false); baseDirty = false;
       }
-      const back = () => {
+      // 뒷면(바늘로 찍는 쪽)은 좌우를 뒤집어 그림 (steps.js withBack). 앞면은 원래 방향
+      const backFace = () => {
         drawBoard({});
         ctx.drawImage(baseCv, ox, oy, B, B);
         // 뒷면 땀: 방금 찍은 것은 콕 들어가며 생김
@@ -145,6 +147,7 @@ const punchStep = (() => {
         });
         ctx.restore();
       };
+      const back = () => withBack(backFace);
       const front = () => { drawBoard({}); ctx.drawImage(yarnLayer(), ox, oy, B, B); };   // 앞면: 털 + 봉긋한 고리
       if (flipT >= 0) {
         flipT = Math.min(1, flipT + dt * 1.4);
@@ -154,17 +157,19 @@ const punchStep = (() => {
         return;
       }
       if (side === 'front') { front(); return; }
-      back();
       for (const p of pops) p.t += dt;
       while (pops.length && pops[0].t > 0.6) pops.shift();
-      if (pos) {                   // 펀치니들 바늘
-        ctx.save(); ctx.translate(pos.x, pos.y); ctx.scale(zu(), zu()); ctx.translate(0, -4); ctx.rotate(0.3);
-        ctx.fillStyle = '#c99a5b'; ctx.beginPath(); ctx.roundRect(-6, -58, 12, 34, 5); ctx.fill();
-        ctx.fillStyle = '#d7dde0'; ctx.fillRect(-1.5, -26, 3, 24);
-        ctx.strokeStyle = YARN[color].hex; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.moveTo(0, -58); ctx.quadraticCurveTo(14, -76, 4, -92); ctx.stroke();
-        ctx.restore();
-      }
+      withBack(() => {
+        backFace();
+        if (pos) upright(pos.x, () => {   // 펀치니들 바늘 (뒤집지 않음)
+          ctx.save(); ctx.translate(pos.x, pos.y); ctx.scale(zu(), zu()); ctx.translate(0, -4); ctx.rotate(0.3);
+          ctx.fillStyle = '#c99a5b'; ctx.beginPath(); ctx.roundRect(-6, -58, 12, 34, 5); ctx.fill();
+          ctx.fillStyle = '#d7dde0'; ctx.fillRect(-1.5, -26, 3, 24);
+          ctx.strokeStyle = YARN[color].hex; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(0, -58); ctx.quadraticCurveTo(14, -76, 4, -92); ctx.stroke();
+          ctx.restore();
+        });
+      });
     }
   };
 })();

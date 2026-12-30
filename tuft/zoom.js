@@ -66,12 +66,17 @@ let mode = 'idle', workId = null, pend = null, held = null, gest = null, spaceDo
 const curStep = () => steps[state.step - 1];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // 화면 좌표는 따라 그리기 도우미(aim.js: 건 끝 띄우기, 손떨림 보정)를 거쳐 단계로 감
+// 뒷면 화면(steps.js의 withBack)이면 손가락 자리도 좌우를 뒤집어서 단계로 넘김
+function stepPoint(s, p) {
+  const w = toWorld(p);
+  return s.back && s.back() ? { x: mirX(w.x), y: w.y } : w;
+}
 function send(kind, e, p) {
   const s = curStep(), pts = aimFilter(kind, e, p);
   if (!pts.length) return;   // 건 끝 위치만 맞추는 중
-  if (kind === 'up') { for (let i = 0; i < pts.length - 1; i++) if (s.move) s.move(e, toWorld(pts[i])); }
+  if (kind === 'up') { for (let i = 0; i < pts.length - 1; i++) if (s.move) s.move(e, stepPoint(s, pts[i])); }
   const last = pts[pts.length - 1];
-  if (s[kind]) s[kind](e, toWorld(last));
+  if (s[kind]) s[kind](e, stepPoint(s, last));
 }
 const holdMs = () => zoomed() && dblTapOk() ? TAP_HOLD_MS : HOLD_MS;
 const dblTapOk = () => state.step !== 6;   // 펀치니들은 같은 자리를 콕콕 찍는 게 작업이라 두 번 탭은 안 씀
@@ -114,7 +119,7 @@ function moveGesture() {
 
 const zoomInput = {
   down(e, p) {
-    if (!canZoom()) { direct.add(e.pointerId); const s = curStep(); if (s.down) s.down(e, p); return; }
+    if (!canZoom()) { direct.add(e.pointerId); const s = curStep(); if (s.down) s.down(e, stepPoint(s, p)); return; }
     pointers.set(e.pointerId, p);
     if (mode === 'map' || mode === 'pan' || mode === 'blocked') return;
     if (pointers.size === 1) {
@@ -133,7 +138,7 @@ const zoomInput = {
     }
   },
   move(e, p) {
-    if (direct.has(e.pointerId)) { const s = curStep(); if (s.move) s.move(e, p); return; }
+    if (direct.has(e.pointerId)) { const s = curStep(); if (s.move) s.move(e, stepPoint(s, p)); return; }
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, p);
     if (mode === 'pend' && pend && pend.id === e.pointerId) {
@@ -147,7 +152,7 @@ const zoomInput = {
     } else if (mode === 'map') mapTo(p);
   },
   up(e, p) {
-    if (direct.delete(e.pointerId)) { const s = curStep(); if (s.up) s.up(e, p); return; }
+    if (direct.delete(e.pointerId)) { const s = curStep(); if (s.up) s.up(e, stepPoint(s, p)); return; }
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
     if (mode === 'pend' && pend && pend.id === e.pointerId) {   // 짧게 톡 누름

@@ -16,6 +16,21 @@ function layout() {
   yarnDirty = backDirty = true;
 }
 const toCm = p => ({ x: (p.x - geo.ox) / geo.k, y: (p.y - geo.oy) / geo.k });
+/* 뒷면 화면: 실은 뒷면에서 쏘고 털은 앞면으로 나오므로, 뒷면에서 보면 좌우가 반대.
+   쏜 기록·사진 자리는 늘 앞면 기준으로 저장하고, 뒷면 단계(3 사진, 4 스케치, 5 쏘기, 6 펀치니들, 7 본드)는
+   작업판 가운데 세로선을 기준으로 거울처럼 뒤집어 그림. 손가락 자리도 같이 뒤집어서 단계로 넘김 (zoom.js) */
+let backOn = false;                                  // 지금 뒤집어 그리는 중
+const mirX = x => geo.ox * 2 + geo.B - x;            // 작업판 가운데를 기준으로 좌우 뒤집은 자리
+function mirrorCtx() { ctx.translate(geo.ox * 2 + geo.B, 0); ctx.scale(-1, 1); }
+function withBack(fn) {
+  ctx.save(); mirrorCtx(); const was = backOn; backOn = true;
+  try { fn(); } finally { backOn = was; ctx.restore(); }
+}
+// 뒤집어 그리는 중에도 도구(건, 연필, 붓…)는 똑바로: x 자리를 기준으로 한 번 더 뒤집음
+function upright(x, fn) {
+  if (!backOn) { fn(); return; }
+  ctx.save(); ctx.translate(x * 2, 0); ctx.scale(-1, 1); fn(); ctx.restore();
+}
 // 털·실땀 그림은 확대했을 때 선명하도록 lsc() 배율로 그림 (zoom.js)
 function yarnLayer() {
   const px = Math.ceil(geo.B * lsc());
@@ -106,6 +121,7 @@ function drawHoleMark(alpha = 1) {
   if (!isMirror()) return;
   const { k, ox, oy, B } = geo, cx = ox + B / 2, cy = oy + B / 2, r = holeR() * k, u = zu();   // 확대해도 선 굵기와 글씨는 그대로
   ctx.save();
+  if (backOn) mirrorCtx();   // 가운데 기준으로 좌우가 같은 그림이라 글씨만 똑바로 되돌림
   ctx.globalAlpha = alpha;
   ctx.lineWidth = 2.5 * u; ctx.strokeStyle = 'rgba(255, 255, 255, .55)';        // 30cm 거울 자리 (얇은 실선)
   ctx.beginPath(); ctx.arc(cx, cy, glassR() * k, 0, TAU); ctx.stroke();
@@ -191,7 +207,24 @@ function holePicker() {
 const photoStep = (() => {
   let light = 0, lightTo = 0, pts = new Map(), start = null, busy = false;
   let cropping = false, lasso = null;   // 주인공 오리기: 그리는 중인 테두리(cm)
+  // 좌우 뒤집기: 뒷면에서 쏘니까 비추는 사진은 거울처럼 뒤집힘. f 0 = 원래 방향(앞면), 1 = 뒤집힘(뒷면)
+  // 사진을 올리면 원본을 잠깐(holdUntil까지) 보여 준 뒤 가로로 휙 뒤집음. "앞면에서 보기"는 보기만 바꿈 (반전을 끄는 기능은 없음)
+  let view = 'back', f = 1, holdUntil = 0, fresh = false;
+  const flipping = () => holdUntil > 0 || Math.abs(f - (view === 'back' ? 1 : 0)) > 0.001;
+  const whoosh = () => { tone(260, 760, 0.22, 0.1, 'triangle'); tone(900, 1500, 0.12, 0.04, 'sine', 0.08); buzz(12); };
   const regen = () => scheduleGuide(() => { if (!cropping) show(); });
+  /* 처음 한 번 안내 말풍선 (작업판 위) */
+  function tip(on) { $('mirrorTip').hidden = !on; }
+  function tipDone() { state.mirrorTip = true; saveDraft(); tip(false); }
+  function toggleFront() {
+    if (!state.hasPhoto || !photoImg || flipping() || cropping) return;
+    view = view === 'back' ? 'front' : 'back';
+    pts.clear(); start = null;
+    whoosh(); show();
+  }
+  // 말풍선의 "앞면에서 보기": 사진이 잘 보이게 말풍선은 닫고 앞면으로 (돌아가기는 아래 버튼)
+  $('mirrorFront').addEventListener('click', () => { wakeAudio(); tipDone(); toggleFront(); });
+  $('mirrorOk').addEventListener('click', () => { wakeAudio(); tone(660, 880, 0.08, 0.12); tipDone(); });
   function colorChips() {
     const wrap = el('div', { class: 'chips', role: 'group', 'aria-label': '사진에서 뽑을 색 수' });
     for (let n = 1; n <= CONFIG.maxColors; n++) {
@@ -208,6 +241,7 @@ const photoStep = (() => {
     range.addEventListener('input', () => { state.guideDetail = +range.value / 100; scheduleGuide(); });
     return el('div', { class: 'detail-pick' }, el('span', {}, '단순하게'), range, el('span', {}, '자세하게'));
   }
+  const mirrorNote = () => el('p', { class: 'small tip' }, '뒷면이라 사진이 좌우로 뒤집혀 비춰요. 글씨가 거꾸로여도 괜찮아요');
   function show() {
     if (!state.hasPhoto || !photoImg) {
       setMsg('직접 찍었거나 사용 권리가 있는 사진만 올려 주세요. 연예인이나 캐릭터 사진은 제작할 수 없어요.');
@@ -216,6 +250,15 @@ const photoStep = (() => {
       setActions([
         { label: '사진 없이 그리기', kind: 'light', on: () => { state.guide = null; go(4); } },
         { label: busy ? '사진 여는 중…' : '사진 올리기', disabled: busy, on: () => $('file').click() }
+      ]);
+      return;
+    }
+    if (fresh) {   // 올린 사진을 원래 방향으로 잠깐 보여 준 뒤 뒤집는 중
+      setMsg('올린 사진이에요. 실을 쏘는 뒷면에 비추려고 좌우를 휙 뒤집어요');
+      setExtra(mirrorNote(), holeNote());
+      setActions([
+        { label: '다른 사진', kind: 'light', disabled: true, on: () => {} },
+        { label: '이 사진으로', disabled: true, on: () => {} }
       ]);
       return;
     }
@@ -228,13 +271,25 @@ const photoStep = (() => {
       ]);
       return;
     }
+    if (view === 'front') {
+      setMsg('앞면에서 본 모습이에요. 완성품에서는 사진이 이 방향으로 나와요');
+      setExtra(el('p', { class: 'small' }, '보기만 바뀌어요. 실을 쏘는 뒷면에는 계속 좌우가 뒤집힌 사진이 비춰요'), holeNote());
+      setActions([
+        { label: '뒷면으로 돌아가기', kind: 'light', on: toggleFront },
+        { label: '이 사진으로', on: () => go(4) }
+      ]);
+      return;
+    }
     setMsg(state.guideShow
       ? '단순화 미리보기예요. 털로 쏘면 이런 색 덩어리가 돼요. 참고용이라 실제 털은 직접 쏜 대로 나와요'
       : '한 손가락으로 옮기고, 두 손가락으로 크기를 바꿔요');
     setExtra(
-      el('div', { class: 'chips' }, guideToggle(show),
-        el('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!state.crop), on: () => { cropping = true; lasso = null; tone(600, 700, 0.06, 0.1); show(); } },
+      el('div', { class: 'chips' },
+        el('button', { type: 'button', class: 'chip', on: toggleFront }, '앞면에서 보기'),
+        guideToggle(show),
+        el('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!state.crop), on: () => { if (!$('mirrorTip').hidden) tipDone(); cropping = true; lasso = null; tone(600, 700, 0.06, 0.1); show(); } },
           state.crop ? '주인공 다시 오리기' : '주인공만 오리기')),
+      mirrorNote(),
       state.guideShow ? colorChips() : null,
       state.guideShow ? detailSlider() : null,
       holeNote());
@@ -244,16 +299,18 @@ const photoStep = (() => {
     ]);
   }
   $('file').addEventListener('change', async e => {
-    const f = e.target.files && e.target.files[0];
+    const file = e.target.files && e.target.files[0];
     e.target.value = '';
-    if (!f) return;
+    if (!file) return;
     busy = true; show();
     try {
-      const { img, dataUrl } = await shrinkPhoto(f);
+      const { img, dataUrl } = await shrinkPhoto(file);
       photoImg = img; state.hasPhoto = true; state.crop = null; cropping = false; lasso = null;
       fitPhoto(img); guideKey = ''; ensureGuide();
       const kept = savePhoto(dataUrl);
       light = 0; lightTo = 1; clickSound(); buzz(15);
+      view = 'back'; f = 0; holdUntil = performance.now() + 1100; fresh = true; pts.clear(); start = null;   // 원본을 잠깐 보여 준 뒤 뒤집기
+      tip(false);
       saveDraft();
       busy = false; show();
       if (!kept) setMsg('사진이 커서 임시 저장은 못 했어요. 나갔다 오면 다시 올려 주세요');
@@ -261,12 +318,24 @@ const photoStep = (() => {
       busy = false; show(); setMsg('이 사진은 열 수 없어요. 다른 사진을 골라 주세요');
     }
   });
+  function flipDone() {   // 다 뒤집힘
+    if (!fresh) return;
+    fresh = false; chime([523, 659]);
+    show();
+    if (!state.mirrorTip) tip(true);
+  }
   const snap = () => ({ pts: new Map([...pts].map(([k, v]) => [k, { ...v }])), photo: { ...state.photo } });
   return {
-    enter() { light = state.hasPhoto && photoImg ? 1 : 0; lightTo = light; pts.clear(); cropping = false; lasso = null; ensureGuide(); show(); },
-    leave() { cropping = false; lasso = null; ensureGuide(); saveDraft(); },
+    enter() {
+      light = state.hasPhoto && photoImg ? 1 : 0; lightTo = light; pts.clear(); cropping = false; lasso = null;
+      view = 'back'; f = 1; holdUntil = 0; fresh = false;
+      ensureGuide(); show();
+      tip(state.hasPhoto && !!photoImg && !state.mirrorTip);
+    },
+    leave() { cropping = false; lasso = null; view = 'back'; f = 1; holdUntil = 0; fresh = false; tip(false); ensureGuide(); saveDraft(); },
+    back() { return view === 'back'; },   // 손가락 자리도 좌우를 뒤집어 받음 (zoom.js)
     down(e, p) {
-      if (!state.hasPhoto || !photoImg) return;
+      if (!state.hasPhoto || !photoImg || view !== 'back' || flipping()) return;
       if (cropping) {
         if (lasso || pts.size) return;
         pts.set(e.pointerId, p);
@@ -300,6 +369,7 @@ const photoStep = (() => {
       }
     },
     up(e) {
+      if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
       if (cropping) {
         if (!lasso) return;
@@ -318,6 +388,15 @@ const photoStep = (() => {
     },
     draw(dt) {
       light = lerp(light, lightTo, Math.min(1, dt * 3));
+      // 뒤집기: 원본을 잠깐 보여 준 뒤 가로로 휙
+      if (dt > 0) {
+        if (holdUntil && performance.now() >= holdUntil) { holdUntil = 0; whoosh(); }
+        const target = view === 'back' ? 1 : 0;
+        if (!holdUntil && f !== target) {
+          f = target > f ? Math.min(target, f + dt * 1.9) : Math.max(target, f - dt * 1.9);
+          if (f === target) flipDone();
+        }
+      }
       drawBoard({});
       // 어두운 작업실 + 빔프로젝터 빛
       ctx.fillStyle = `rgba(20, 16, 12, ${0.5 * light})`; ctx.fillRect(0, 0, W, H);
@@ -328,6 +407,9 @@ const photoStep = (() => {
         // 빛이 나오는 프로젝터
         ctx.fillStyle = '#3a342e'; ctx.beginPath(); ctx.roundRect(cx - 22, H - 18, 44, 16, 4); ctx.fill();
         ctx.fillStyle = `rgba(255, 245, 210, ${light})`; ctx.beginPath(); ctx.arc(cx, H - 10, 4, 0, TAU); ctx.fill();
+        // 비친 사진: 가로 폭이 cos로 줄었다가 뒤집혀 다시 펴짐 (f 1이면 작업판 가운데 기준 좌우 반전)
+        const e = f * f * (3 - 2 * f), s = Math.cos(Math.PI * e), mx = geo.ox + geo.B / 2;
+        ctx.save(); ctx.translate(mx, 0); ctx.scale(s, 1); ctx.translate(-mx, 0);
         if (cropping) {
           // 오리는 중: 사진 전체를 비추고, 자른 둘레 바깥은 어둡게
           drawPhoto(0.8 * light, true);
@@ -348,11 +430,23 @@ const photoStep = (() => {
         } else {
           drawProjection(0.75 * light, 0.85 * light);   // 원본을 반투명하게, 켰으면 단순화도
         }
+        ctx.restore();
       }
       drawHoleMark();
+      if (state.hasPhoto && photoImg) sideTag(f >= 0.5 ? '뒷면 · 실 쏘는 쪽' : view === 'front' ? '앞면 · 털 쪽' : '원래 사진', f >= 0.5);
     }
   };
 })();
+// 작업판 왼쪽 위에 지금 보는 면 이름표 (화면 크기 그대로, 뒤집지 않음)
+function sideTag(text, back) {
+  ctx.save();
+  ctx.font = '700 12px "Noto Sans KR", sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  const w = ctx.measureText(text).width + 18, x = geo.ox + 6, y = geo.oy + 6;
+  ctx.fillStyle = back ? 'rgba(46, 41, 36, .82)' : 'rgba(246, 241, 230, .92)';
+  ctx.beginPath(); ctx.roundRect(x, y, w, 24, 12); ctx.fill();
+  ctx.fillStyle = back ? '#f6f1e6' : '#3a342e'; ctx.fillText(text, x + 9, y + 12.5);
+  ctx.restore();
+}
 
 /* ===== 5. 터프팅 건 ===== */
 const gunStep = (() => {
@@ -697,6 +791,7 @@ const gunStep = (() => {
     enter() { ensureGuide(); startSlots(); cur = clamp(cur, 0, state.slots.length - 1); warned = false; phase = 'shoot'; flipT = -1; show(); },
     leave() { pauseFill(); job = null; gunSound.stop(); saveDraft(); },
     aim() { return phase === 'shoot' && flipT < 0; },   // 건 끝 띄우기·손떨림 보정 (aim.js)
+    back() { return phase === 'shoot' && flipT < 0; },  // 뒷면: 손가락 자리를 좌우 뒤집어 받음 (zoom.js)
     down(e, p) {
       if (live || holding || phase !== 'shoot' || flipT >= 0) return;
       if (tool === 'fill') {
@@ -744,7 +839,9 @@ const gunStep = (() => {
       live = null; gunPos = null; kept = null; gunSound.stop(); yarnDirty = backDirty = true;
     },
     draw(dt) {
-      const back = () => { drawBoard({ photo: 0.3, simple: 0.35 }); drawSketch(0.45); ctx.drawImage(backLayer(), geo.ox, geo.oy, geo.B, geo.B); drawHoleMark(); };
+      // 뒷면(쏘는 쪽)은 좌우를 뒤집어 그림: 비친 사진·스케치·실땀이 모두 거울처럼. 앞면은 원래 방향
+      const backFace = () => { drawBoard({ photo: 0.3, simple: 0.35 }); drawSketch(0.45); ctx.drawImage(backLayer(), geo.ox, geo.oy, geo.B, geo.B); drawHoleMark(); };
+      const back = () => withBack(backFace);
       const front = () => { drawBoard({}); ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B); drawHoleMark(); };
       if (flipT >= 0) {   // 원단 뒤집는 중
         flipT = Math.min(1, flipT + dt * 1.4);
@@ -759,37 +856,39 @@ const gunStep = (() => {
         advanceFill(job.speed * Math.min(dt, 0.05));
         if (job && job.row !== rowBefore && !overYarn && performance.now() > buzzAt) { buzz(10); buzzAt = performance.now() + 120; }
       }
-      back();
-      const { k, ox, oy } = geo, N = boardN();
-      if (gunPos && !holding && tool !== 'fill') {   // 손가락 밑: 지금 도구로 쏴지는 폭
-        ctx.save(); ctx.fillStyle = 'rgba(255, 255, 255, .28)'; ctx.strokeStyle = 'rgba(60, 50, 40, .55)'; ctx.lineWidth = 1.5 * zu();
-        const r = (tool === 'wide' ? WIDE_W : tool === 'pull' ? PULL_W[pullSize] : LINE_W) / 2 * k;
-        ctx.beginPath(); ctx.arc(gunPos.x, gunPos.y, r, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
-      }
-      if (blink > 0 && blinkCells) {
-        blink -= dt;
-        if (Math.sin(blink * 14) > 0) {
-          ctx.fillStyle = 'rgba(200, 60, 50, .45)';
-          for (const n of blinkCells) ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k, k);
+      withBack(() => {   // 쏘는 중: 손가락 자리도 뒤집어 받으므로(zoom.js) 건·실 뽑기 그림도 같은 뒤집힌 화면에
+        backFace();
+        const { k, ox, oy } = geo, N = boardN();
+        if (gunPos && !holding && tool !== 'fill') {   // 손가락 밑: 지금 도구로 쏴지는 폭
+          ctx.save(); ctx.fillStyle = 'rgba(255, 255, 255, .28)'; ctx.strokeStyle = 'rgba(60, 50, 40, .55)'; ctx.lineWidth = 1.5 * zu();
+          const r = (tool === 'wide' ? WIDE_W : tool === 'pull' ? PULL_W[pullSize] : LINE_W) / 2 * k;
+          ctx.beginPath(); ctx.arc(gunPos.x, gunPos.y, r, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
         }
-      }
-      if (strands.length) drawStrands(dt);
-      if (gunPos && tool === 'pull' && live) drawTongs(gunPos);
-      else if (gunPos) drawGun(ctx, gunPos.x, gunPos.y, {   // 손가락 위 터프팅 건 (tuft/gun.js). 바늘 끝 = 쏘는 자리
-        scale: zu(), time, firing: !!live || holding, yarn: YARN[state.slots[cur]].hex, faded: !aimLifted() && !holding
+        if (blink > 0 && blinkCells) {
+          blink -= dt;
+          if (Math.sin(blink * 14) > 0) {
+            ctx.fillStyle = 'rgba(200, 60, 50, .45)';
+            for (const n of blinkCells) ctx.fillRect(ox + (n % N) * k, oy + Math.floor(n / N) * k, k, k);
+          }
+        }
+        if (strands.length) drawStrands(dt);
+        if (gunPos && tool === 'pull' && live) upright(gunPos.x, () => drawTongs(gunPos));
+        else if (gunPos) upright(gunPos.x, () => drawGun(ctx, gunPos.x, gunPos.y, {   // 손가락 위 터프팅 건 (tuft/gun.js). 바늘 끝 = 쏘는 자리, 건은 뒤집지 않음
+          scale: zu(), time, firing: !!live || holding, yarn: YARN[state.slots[cur]].hex, faded: !aimLifted() && !holding
+        }));
+        if (dt > 0) drawPreview(dt);   // (작은 지도 찍을 때는 dt 0이라 안 그림)
+        if (swap > 0) {         // 실 갈아 끼우기 (화면 오른쪽 위, 확대와 상관없이)
+          swap = Math.max(0, swap - dt * 1.6);
+          ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const hex = YARN[state.slots[cur]].hex, r = 26 + (1 - swap) * 6;
+          ctx.globalAlpha = Math.min(1, swap * 2);
+          ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(W - 44, 44, r + 8, 0, TAU); ctx.fill();
+          ctx.fillStyle = hex; ctx.beginPath(); ctx.arc(W - 44, 44, r, 0, TAU); ctx.fill();
+          ctx.strokeStyle = shade(hex, -0.3); ctx.lineWidth = 2;
+          for (let t = 0; t < 4; t++) { ctx.beginPath(); ctx.arc(W - 44, 44, r * (0.3 + t * 0.2), swap * 8 + t, swap * 8 + t + 2.4); ctx.stroke(); }
+          ctx.restore();
+        }
       });
-      if (dt > 0) drawPreview(dt);   // (작은 지도 찍을 때는 dt 0이라 안 그림)
-      if (swap > 0) {         // 실 갈아 끼우기 (화면 오른쪽 위, 확대와 상관없이)
-        swap = Math.max(0, swap - dt * 1.6);
-        ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const hex = YARN[state.slots[cur]].hex, r = 26 + (1 - swap) * 6;
-        ctx.globalAlpha = Math.min(1, swap * 2);
-        ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(W - 44, 44, r + 8, 0, TAU); ctx.fill();
-        ctx.fillStyle = hex; ctx.beginPath(); ctx.arc(W - 44, 44, r, 0, TAU); ctx.fill();
-        ctx.strokeStyle = shade(hex, -0.3); ctx.lineWidth = 2;
-        for (let t = 0; t < 4; t++) { ctx.beginPath(); ctx.arc(W - 44, 44, r * (0.3 + t * 0.2), swap * 8 + t, swap * 8 + t + 2.4); ctx.stroke(); }
-        ctx.restore();
-      }
     }
   };
 })();
