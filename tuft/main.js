@@ -49,7 +49,7 @@ let prev = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now; time += dt;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#e9e1d0'; ctx.fillRect(0, 0, W, H);
+  ctx.clearRect(0, 0, W, H);   // 바탕은 CSS(흐린 공방 사진 + 크림 작업판)
   const s = steps[state.step - 1];
   if (s.draw && (state.product || s === chooseStep)) drawZoomed(s, dt);
   requestAnimationFrame(frame);

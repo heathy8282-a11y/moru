@@ -59,7 +59,7 @@ function flipDraw(t, drawA, drawB, puffB = false) {
   f.clearRect(0, 0, ss, ss); f.drawImage(canvas, sx, sy, ss, ss, 0, 0, ss, ss);
   // 2) 바탕을 다시 칠하고 띠로 나눠 그림
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   const lift = Math.sin(Math.PI * t) * 16 * T.d, cx = sx + ss / 2, cy = sy + ss / 2 - lift;
   const cos = Math.max(0.015, Math.cos(a)), sin = Math.sin(a), P = 0.22;      // P: 원근 세기
   const puff = puffB && t > 0.85 ? 1 + (1 - t) / 0.15 * 0.03 : 1;
@@ -864,7 +864,7 @@ const gunStep = (() => {
       const front = () => { drawBoard({}); ctx.drawImage(yarnLayer(), geo.ox, geo.oy, geo.B, geo.B); drawHoleMark(); };
       if (flipT >= 0) {   // 원단 뒤집는 중
         flipT = Math.min(1, flipT + dt * 1.4);
-        ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);
+        ctx.clearRect(0, 0, W, H);
         flipDraw(flipT, phase === 'shoot' ? back : front, phase === 'shoot' ? front : back, phase === 'shoot');
         if (flipT >= 1) { flipT = -1; const f = flipEnd; flipEnd = null; if (f) f(); }
         return;

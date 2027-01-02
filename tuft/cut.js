@@ -385,7 +385,7 @@ const cutStep = (() => {
         if (pos) drawShears(pos);
         return;
       }
-      ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);
+      ctx.clearRect(0, 0, W, H);
       if (phase === 'outerDrop') {   // 붙일 조각은 그대로, 바깥 원단은 떨어짐
         drop = Math.min(1, drop + dt * 0.9);
         if (pieceCv) ctx.drawImage(pieceCv, ox, oy, B, B);

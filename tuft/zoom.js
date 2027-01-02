@@ -236,7 +236,7 @@ function snapThumb(s) {
   const a = mapArea(), px = Math.round(mapSize() * dpr);
   if (thumbCv.width !== px) thumbCv.width = thumbCv.height = px;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#e9e1d0'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fbf3e4'; ctx.fillRect(0, 0, W, H);
   zoom.drawZ = 1; s.draw(0);
   const t = thumbCv.getContext('2d');
   t.clearRect(0, 0, px, px);
@@ -247,7 +247,7 @@ function drawMap() {
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.shadowColor = 'rgba(46, 41, 36, .3)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
-  ctx.fillStyle = '#f6f1e6'; ctx.beginPath(); ctx.roundRect(MAP_X - 4, MAP_Y - 4, M + 8, M + 8, 10); ctx.fill();
+  ctx.fillStyle = '#fffaf2'; ctx.beginPath(); ctx.roundRect(MAP_X - 4, MAP_Y - 4, M + 8, M + 8, 10); ctx.fill();
   ctx.shadowColor = 'transparent';
   ctx.drawImage(thumbCv, MAP_X, MAP_Y, M, M);
   // 지금 보는 곳
@@ -257,9 +257,9 @@ function drawMap() {
   ctx.fillStyle = 'rgba(46, 41, 36, .28)';                 // 안 보이는 곳은 살짝 어둡게
   ctx.beginPath(); ctx.rect(MAP_X, MAP_Y, M, M); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.fill('evenodd');
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-  ctx.strokeStyle = '#7A2E2E'; ctx.lineWidth = 1.8; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.strokeStyle = '#3b2a1f'; ctx.lineWidth = 1.8; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
   ctx.font = '700 11px "Noto Sans KR", sans-serif'; ctx.textAlign = 'left';
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(246, 241, 230, .9)'; ctx.fillStyle = '#3a342e';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255, 250, 242, .9)'; ctx.fillStyle = '#3b2a1f';
   const t = `${zoom.z.toFixed(1)}배`;
   ctx.strokeText(t, MAP_X + 3, MAP_Y + M - 4); ctx.fillText(t, MAP_X + 3, MAP_Y + M - 4);
   ctx.restore();
@@ -274,7 +274,7 @@ function drawZoomed(s, dt) {
     const now = performance.now();
     if (now > thumbAt) { thumbAt = now + 400; snapThumb(s); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#e9e1d0'; ctx.fillRect(0, 0, W, H);
+    ctx.clearRect(0, 0, W, H);
     ctx.setTransform(dpr * zoom.z, 0, 0, dpr * zoom.z, dpr * zoom.tx, dpr * zoom.ty);
     zoom.drawZ = zoom.z;
   } else { thumbAt = 0; zoom.drawZ = 1; }

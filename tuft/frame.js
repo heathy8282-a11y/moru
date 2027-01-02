@@ -117,7 +117,7 @@ const frameStep = (() => {
       }
     },
     draw(dt) {
-      ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);
+      ctx.clearRect(0, 0, W, H);
       if (!piece) return;
       const b = box();
       // 뒤집기: 가로로 납작해졌다가 다시 펴짐

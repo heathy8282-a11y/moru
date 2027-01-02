@@ -151,7 +151,7 @@ const punchStep = (() => {
       const front = () => { drawBoard({}); ctx.drawImage(yarnLayer(), ox, oy, B, B); };   // 앞면: 털 + 봉긋한 고리
       if (flipT >= 0) {
         flipT = Math.min(1, flipT + dt * 1.4);
-        ctx.fillStyle = '#efe7d8'; ctx.fillRect(0, 0, W, H);
+        ctx.clearRect(0, 0, W, H);
         flipDraw(flipT, side === 'back' ? back : front, side === 'back' ? front : back, side === 'back');
         if (flipT >= 1) { flipT = -1; side = side === 'back' ? 'front' : 'back'; show(); }
         return;
