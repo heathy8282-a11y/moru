@@ -107,7 +107,7 @@ function aimGo() {
   aim.f = { x: t.x, y: t.y, dx: 0, dy: 0 }; aim.t = performance.now();
   buzz(15); tone(880, 990, 0.04, 0.08);
   const s = steps[state.step - 1];
-  if (s.down) s.down(w.e, toWorld(t));
+  if (s.down) s.down(w.e, stepPoint(s, t));   // 뒷면이면 다른 입력처럼 좌우를 뒤집어서 (안 뒤집으면 반대편에서 가로줄이 그어짐)
 }
 const aimWaiting = () => !!aim.wait;
 function aimReset() {
