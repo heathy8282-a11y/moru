@@ -3,40 +3,175 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#E9E1D0">
-<title>이불속공방</title>
+<meta name="theme-color" content="#2b1d14">
+<title>이불속공방 · 온라인 터프팅 공방</title>
+<meta name="description" content="사진 한 장이 포근한 작품이 되는 곳. 터프팅 건으로 직접 쏘아 만드는 나만의 거울과 액자.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="book.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="preload" as="image" href="assets/hero-mobile.jpg" media="(max-width: 760px)">
+<link rel="preload" as="image" href="assets/hero.jpg" media="(min-width: 761px)">
+<link rel="stylesheet" href="home.css">
 </head>
 <body>
-<header class="bar">
-  <a class="logo" id="logo" href="#">이불속공방</a>
-  <a class="quick" id="quick" href="make.html">바로 만들어 보기</a>
-</header>
 
-<main class="stage" id="stage">
-  <div class="area" id="area">
-    <section class="viewport" id="viewport" aria-roledescription="동화책" aria-label="이불속공방 이야기책">
-      <div class="scaler" id="scaler">
-        <div class="float" id="float">
-          <div class="book" id="book"></div>
-        </div>
-      </div>
-    </section>
+<!-- ===== 첫 화면: 공방 사진이 꽉 찬 화면 ===== -->
+<section class="hero" aria-label="이불속공방 소개">
+  <!-- 사진이 없거나 못 불러오면 사진을 지우고 짙은 갈색 바탕만 남김 -->
+  <picture class="hero-bg">
+    <source media="(max-width: 760px)" srcset="assets/hero-mobile.jpg">
+    <img src="assets/hero.jpg" alt="" onerror="this.closest('picture').remove()">
+  </picture>
+
+  <header class="top">
+    <a class="logo" href="index.html">이불속공방</a>
+    <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="메뉴 열기">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg>
+    </button>
+    <nav class="menu" id="menu" aria-label="주 메뉴">
+      <ul class="links">
+        <li><a href="index.html" aria-current="page">홈</a></li>
+        <li><a href="make.html">공방</a></li>
+        <li><a href="soon.html?p=gallery">갤러리</a></li>
+        <li><a href="order.html">이용 안내</a></li>
+      </ul>
+      <ul class="icons">
+        <li><a href="soon.html?p=mypage" aria-label="마이페이지" title="마이페이지">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4.1-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>
+          <span>마이페이지</span></a></li>
+        <li><a href="soon.html?p=cart" aria-label="장바구니" title="장바구니">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
+          <span>장바구니</span></a></li>
+        <li><a href="soon.html?p=instagram" aria-label="인스타그램" title="인스타그램">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".6" fill="currentColor"/></svg>
+          <span>인스타그램</span></a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="copy">
+    <p class="kicker">온라인 터프팅 공방</p>
+    <h1>사진 한 장이<br>포근한 작품이 되는 곳</h1>
+    <p class="sub">터프팅 건으로 직접 쏘아 만드는<br>나만의 거울과 액자</p>
+    <p class="desc">좋아하는 사진을 원단에 비추고, <br>실 색을 골라 드르륵 쏘아 보세요. <br>만든 그대로 공방에서 손으로 완성해 보내 드려요.</p>
+    <a class="pill" href="make.html">공방 입장하기 <span aria-hidden="true">→</span></a>
   </div>
-  <p class="hint" id="hint"></p>
-  <nav class="controls" aria-label="쪽 넘기기">
-    <button type="button" id="prev">← 이전</button>
-    <span class="where" id="where" aria-live="polite"></span>
-    <button type="button" id="next">다음 →</button>
-    <button type="button" id="home" class="home">표지로</button>
-  </nav>
+
+  <div class="bottom">
+    <ul class="features glass" aria-label="이불속공방의 특징">
+      <li>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" fill="currentColor"/><circle cx="17.5" cy="13.8" r=".9" fill="currentColor"/></svg>
+        <span>게임처럼 즐기는<br>디자인 체험</span>
+      </li>
+      <li>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M12 8.2c1.6-1.9 4.4-.5 3.6 1.7-.6 1.6-3.6 3.6-3.6 3.6s-3-2-3.6-3.6C7.6 7.7 10.4 6.3 12 8.2z"/><path d="M8 17h8"/></svg>
+        <span>실제로 제작되는<br>나만의 작품</span>
+      </li>
+      <li>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>
+        <span>집 앞으로<br>배송까지</span>
+      </li>
+    </ul>
+
+    <a class="work-card" href="soon.html?p=gallery">
+      <img src="assets/work-card.jpg" alt="원목 프레임에 걸린 흰 꽃 터프팅 작품" width="340" height="430" loading="lazy" onerror="this.remove()">
+      <span>새로운 디자인을 <br>만나 보세요 <span aria-hidden="true">→</span></span>
+    </a>
+  </div>
+
+  <div class="foot-row">
+    <a class="scroll" href="#below">Scroll Down <span class="arrow" aria-hidden="true"></span></a>
+    <p>만들기 체험은 무료, 주문할 때만 결제해요</p>
+  </div>
+</section>
+
+<!-- ===== 첫 화면 아래 ===== -->
+<main class="below" id="below">
+  <!-- 휴대폰에서만: 첫 화면에서 내려온 특징 3가지 -->
+  <ul class="features-m" aria-label="이불속공방의 특징">
+    <li><strong>게임처럼 즐기는 디자인 체험</strong><span>사진을 비추고 실 색을 골라 휴대폰으로 직접 쏘아요</span></li>
+    <li><strong>실제로 제작되는 나만의 작품</strong><span>쏜 모양과 색 그대로 공방에서 손으로 만들어요</span></li>
+    <li><strong>집 앞으로 배송까지</strong><span>완성한 거울과 액자를 포장해서 보내 드려요</span></li>
+  </ul>
+
+  <section class="how" id="how" aria-labelledby="howTitle">
+    <p class="eyebrow">HOW IT WORKS</p>
+    <h2 id="howTitle">이렇게 만들어요</h2>
+    <ol class="steps">
+      <li>
+        <span class="no">1</span>
+        <strong>사진 비추기</strong>
+        <p>좋아하는 사진을 올리면 빔프로젝터처럼 원단 위에 비춰 줘요.</p>
+      </li>
+      <li>
+        <span class="no">2</span>
+        <strong>터프팅 건으로 쏘기</strong>
+        <p>실 색을 고르고 손가락으로 드르륵, 털이 한 줄씩 채워져요.</p>
+      </li>
+      <li>
+        <span class="no">3</span>
+        <strong>길이 다듬고 마감하기</strong>
+        <p>가위와 바리깡으로 입체감을 주고, 거울이나 액자로 마감해요.</p>
+      </li>
+      <li>
+        <span class="no">4</span>
+        <strong>집으로 배송</strong>
+        <p>만든 그대로 공방에서 손으로 완성해서 보내 드려요.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="price" aria-labelledby="priceTitle">
+    <p class="eyebrow">PRICE</p>
+    <h2 id="priceTitle">가격</h2>
+    <div class="price-cards" id="priceCards"></div>
+    <ul class="extras" id="priceExtras"></ul>
+    <p class="note">만들기 체험은 무료예요. 주문할 때만 결제해요.</p>
+    <a class="pill dark" href="make.html">공방 입장하기 <span aria-hidden="true">→</span></a>
+  </section>
 </main>
 
-<footer class="foot" id="foot"></footer>
+<footer class="site-foot">
+  <strong>이불속공방</strong>
+  <p>손으로 만들어서 화면과 조금 다를 수 있어요.</p>
+  <p><a href="order.html">주문 안내</a></p>
+</footer>
 
-<script src="book.js"></script>
+<script src="tuft/config.js"></script>
+<script>
+  'use strict';
+  // 휴대폰 메뉴 열고 닫기
+  (() => {
+    const btn = document.getElementById('menuBtn'), menu = document.getElementById('menu');
+    const set = open => {
+      btn.setAttribute('aria-expanded', String(open));
+      btn.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기');
+      menu.classList.toggle('open', open);
+    };
+    btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+    menu.addEventListener('click', e => { if (e.target.closest('a')) set(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+    matchMedia('(min-width: 761px)').addEventListener('change', () => set(false));
+  })();
+  // 가격: tuft/config.js 한 곳에서 읽음
+  (() => {
+    if (typeof CONFIG === 'undefined') return;
+    const P = CONFIG.price, won = n => n.toLocaleString('ko-KR') + '원';
+    const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+    const cards = document.getElementById('priceCards');
+    for (const key of ['mirror', 'frame']) {
+      const p = CONFIG.products[key], card = mk('article', 'price-card');
+      card.append(mk('h3', '', p.name), mk('p', 'amount', won(P[key])), mk('p', 'about', p.about || ''));
+      cards.append(card);
+    }
+    const extras = document.getElementById('priceExtras');
+    for (const [k, v] of [
+      [`실 색 ${CONFIG.baseColors}가지까지 기본 · ${CONFIG.baseColors + 1}번째부터 (최대 ${CONFIG.maxColors}색)`, `색마다 +${won(P.extraColor)}`],
+      ['펀치니들 포인트 (선택)', `+${won(P.punch)}`]
+    ]) {
+      const li = mk('li'); li.append(mk('span', '', k), mk('strong', '', v)); extras.append(li);
+    }
+  })();
+</script>
 </body>
 </html>

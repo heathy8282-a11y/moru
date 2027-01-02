@@ -1,4 +1,4 @@
-/* 터프팅 만들기 체험. 동화책(book.css)과 같은 색과 글씨 */
+/* 터프팅 만들기 체험 */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 :root {
   --desk: #E9E1D0; --paper: #F6F1E6; --card: #F2EDE2; --line: #DCD3C0;

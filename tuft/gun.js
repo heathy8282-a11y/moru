@@ -4,7 +4,7 @@
    opts: { scale, time, firing(쏘는 중), yarn(실 색), faded(더 투명하게) }
 
    ▶ 내가 찍은 사진으로 바꾸기
-     1. 배경을 지운 PNG를 images 폴더에 넣어요 (예: images/my-gun.png)
+     1. 배경을 지운 PNG를 assets 폴더에 넣어요 (예: assets/my-gun.png)
      2. 아래 GUN_PHOTO.src에 경로를 적어요
      3. tipX, tipY = 사진 속 바늘 끝 위치(사진 픽셀). 이 점이 쏘는 자리에 옴
      4. width = 화면에서 보일 사진 폭(px), angle = 돌리는 각도(라디안, 시계 방향 +)
