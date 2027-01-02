@@ -10,6 +10,7 @@
   --ink-soft: rgba(47, 36, 28, .68);   /* 흐린 글씨: 갈색을 투명하게 */
   --line: rgba(47, 36, 28, .16);       /* 얇은 선 */
   --sans: "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --serif: "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
 }
 body { margin: 0; color: var(--ink); font-family: var(--sans); word-break: keep-all; line-height: 1.75; background: var(--cream); }
 a { color: inherit; }
@@ -31,11 +32,12 @@ ul, ol, dl, dd, figure { margin: 0; padding: 0; list-style: none; }
 /* 글씨가 잘 읽히게 사진 전체를 고르게 살짝 어둡게 (단색 막 하나) */
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(47, 36, 28, .5); pointer-events: none; }
 
-.copy { max-width: 560px; }
-.kicker { margin: 0 0 20px; font-size: 15px; font-weight: 500; }
-.copy h1 { margin: 0; font-size: clamp(34px, 4.2vw, 54px); font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
-.sub { margin: 20px 0 0; font-size: clamp(18px, 1.6vw, 21px); font-weight: 500; line-height: 1.6; }
-.desc { margin: 16px 0 0; max-width: 30em; font-size: 16px; opacity: .88; }
+.copy { max-width: 760px; }
+/* 큰 제목: 명조 */
+.copy h1 { margin: 0; font-family: var(--serif); font-size: clamp(32px, 4.4vw, 56px); font-weight: 500; line-height: 1.35; letter-spacing: -.01em; }
+.copy h1 .ln { white-space: nowrap; }
+/* 부제: 작고 가볍게 */
+.sub { margin: 18px 0 0; font-size: 16px; font-weight: 400; line-height: 1.6; opacity: .82; }
 /* 메인 버튼: 사이트에서 하나뿐인 알약 */
 .pill {
   display: inline-flex; align-items: center; gap: 10px; min-height: 54px; margin-top: 36px; padding: 0 28px;
@@ -50,17 +52,29 @@ ul, ol, dl, dd, figure { margin: 0; padding: 0; list-style: none; }
 
 /* ===== 첫 화면 아래 ===== */
 /* 사진 칸 글씨와 같은 왼쪽 선에서 시작 */
+/* "아래로"로 내려왔을 때 위에 붙는 로고 줄에 가리지 않게 */
+#below { scroll-margin-top: 64px; }
 .below { padding: 0 max(24px, env(safe-area-inset-right)) 0 max(clamp(24px, 6vw, 96px), env(safe-area-inset-left)); }
 .below section { max-width: 1000px; padding: 120px 0 0; }
 .below h2 { margin: 0 0 28px; font-size: clamp(24px, 2.4vw, 30px); font-weight: 700; line-height: 1.4; }
 .below p { margin: 0 0 16px; font-size: 17px; }
 
-/* 공방 소개: 글 + 사진 */
-.about { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 72px; align-items: start; }
-.about-text { max-width: 560px; }
-.about-photo img { display: block; width: 100%; height: auto; border-radius: 4px; background: rgba(47, 36, 28, .08); }
-.about-photo figcaption { margin-top: 10px; font-size: 14px; color: var(--ink-soft); }
-.about-photo a { text-underline-offset: 3px; }
+/* 특징 3가지: 사진 바로 아래 띠. 세 칸을 1px 선으로 나눔 (아이콘·카드 없음) */
+.below .features { max-width: none; margin: 0 calc(-1 * max(24px, env(safe-area-inset-right))) 0 calc(-1 * max(clamp(24px, 6vw, 96px), env(safe-area-inset-left))); padding: 0; }
+.features ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.features li { padding: 36px 32px 34px; border-left: 1px solid var(--line); }
+.features li:first-child { border-left: 0; padding-left: max(clamp(24px, 6vw, 96px), env(safe-area-inset-left)); }
+.features .no { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 700; color: var(--accent); }
+.features strong { display: block; font-size: 18px; font-weight: 700; line-height: 1.5; }
+.below .features p { margin: 6px 0 0; font-size: 15px; color: var(--ink-soft); }
+.below .features .more { margin: 0; padding: 14px 0 0 max(clamp(24px, 6vw, 96px), env(safe-area-inset-left)); }
+
+/* 만드는 순서 + 작품 사진 */
+.how { display: grid; grid-template-columns: minmax(0, 640px) 280px; gap: 72px; align-items: start; }
+.work-photo { padding-top: 76px; }
+.work-photo img { display: block; width: 100%; height: auto; border-radius: 4px; background: rgba(47, 36, 28, .08); }
+.work-photo figcaption { margin-top: 10px; font-size: 14px; color: var(--ink-soft); }
+.work-photo a { text-underline-offset: 3px; }
 
 /* 만드는 순서: 번호 목록, 줄 사이 1px 선 */
 .steps { max-width: 640px; border-top: 1px solid var(--line); }
@@ -96,10 +110,9 @@ ul, ol, dl, dd, figure { margin: 0; padding: 0; list-style: none; }
   .hero { justify-content: flex-start; padding: 40px max(24px, env(safe-area-inset-right)) 72px max(24px, env(safe-area-inset-left)); }
   .hero-bg img { object-position: 78% 40%; }   /* 꽃 작품 프레임 쪽이 보이게 */
   .hero::before { background: rgba(47, 36, 28, .55); }
-  .kicker { margin-bottom: 14px; font-size: 14px; }
-  .copy h1 { font-size: clamp(30px, 8.6vw, 38px); }
-  .sub { margin-top: 16px; font-size: 17px; }
-  .desc { font-size: 15px; }
+  .copy h1 { font-size: clamp(30px, 8.8vw, 38px); }
+  .copy h1 .ln { display: block; }   /* 휴대폰: 두 줄로 */
+  .sub { margin-top: 14px; font-size: 15px; }
   .pill { display: flex; justify-content: center; margin-top: 28px; }
   .down { left: max(24px, env(safe-area-inset-left)); bottom: 12px; }
 
@@ -107,8 +120,14 @@ ul, ol, dl, dd, figure { margin: 0; padding: 0; list-style: none; }
   .below section { padding-top: 72px; }
   .below h2 { margin-bottom: 20px; }
   .below p { font-size: 16px; }
-  .about { grid-template-columns: 1fr; gap: 28px; }
-  .about-photo { max-width: 260px; }
+  .below .features { margin-left: calc(-1 * max(24px, env(safe-area-inset-left))); }
+  .features ol { grid-template-columns: 1fr; }
+  .features li, .features li:first-child { padding: 22px max(24px, env(safe-area-inset-right)) 22px max(24px, env(safe-area-inset-left)); border-left: 0; border-top: 1px solid var(--line); }
+  .features li:first-child { border-top: 0; }
+  .features strong { font-size: 17px; }
+  .below .features .more { padding-left: max(24px, env(safe-area-inset-left)); }
+  .how { grid-template-columns: 1fr; gap: 28px; }
+  .work-photo { max-width: 260px; padding-top: 0; }
   .steps li { grid-template-columns: 44px 1fr; padding: 18px 0; }
   .price-list div { gap: 16px; }
   .price-list dt, .price-list dd { font-size: 16px; }
