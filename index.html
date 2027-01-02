@@ -167,8 +167,8 @@
     const extras = document.getElementById('priceExtras');
     for (const [k, v] of [
       [`실 색 ${CONFIG.baseColors}가지까지 기본 · ${CONFIG.baseColors + 1}번째부터 (최대 ${CONFIG.maxColors}색)`, `색마다 +${won(P.extraColor)}`],
-      ['펀치니들 포인트 (선택)', `+${won(P.punch)}`]
-    ]) {
+      CONFIG.features && CONFIG.features.punch ? ['펀치니들 포인트 (선택)', `+${won(P.punch)}`] : null   // 펀치니들 단계를 켰을 때만
+    ].filter(Boolean)) {
       const li = mk('li'); li.append(mk('span', '', k), mk('strong', '', v)); extras.append(li);
     }
   })();

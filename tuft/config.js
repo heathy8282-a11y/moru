@@ -11,6 +11,8 @@ const CONFIG = {
   // 앞면 털이 쏜 폭보다 바깥으로 퍼지는 정도(cm). 양쪽 털이 만나 덮는 틈 ≈ 2배
   // 길게: 5~6mm 틈까지 덮이고 1cm 틈은 3~4mm 살짝 비어 보임 / 짧게 민 곳: 2~3mm 틈만 덮임
   pile: { long: 0.33, short: 0.16 },
+  // 단계 켜고 끄기. punch: 6번 펀치니들 단계. true로 바꾸면 다시 나와요 (꺼져 있으면 5번 다음 바로 7번, 가격·작업 지시서에서도 빠짐)
+  features: { punch: false },
   baseColors: 3,         // 기본 가격에 들어 있는 실 색 수
   maxColors: 5,          // 고를 수 있는 실 색 최대 수
   products: {

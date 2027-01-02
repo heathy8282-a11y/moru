@@ -155,7 +155,7 @@ function drawHoleMark(alpha = 1) {
   ctx.strokeText(t, cx, cy + 5 * u); ctx.fillText(t, cx, cy + 5 * u);
   ctx.restore();
 }
-const holeNote = () => isMirror() ? el('p', { class: 'small hole-note' }, '점선 안쪽은 거울이 보일 자리예요. 실선은 30cm 거울이에요. 거울 바깥 모양은 9단계에서 자유롭게 오려요') : null;
+const holeNote = () => isMirror() ? el('p', { class: 'small hole-note' }, '점선 안쪽은 거울이 보일 자리예요. 실선은 30cm 거울이에요. 거울 바깥 모양은 마감하기 단계에서 자유롭게 오려요') : null;
 
 /* ===== 1. 만들 것 고르기 ===== */
 const chooseStep = {
@@ -265,7 +265,8 @@ const photoStep = (() => {
   function show() {
     if (!state.hasPhoto || !photoImg) {
       setMsg('직접 찍었거나 사용 권리가 있는 사진만 올려 주세요. 연예인이나 캐릭터 사진은 제작할 수 없어요.');
-      setExtra(el('p', { class: 'small tip' }, '배경이 단순하고 주인공이 크게 나온 사진일수록 예쁘게 나와요'),
+      setExtra(el('p', { class: 'big-tip' }, '큼직하고 단순한 그림일수록 예쁘게 나와요'),
+        el('p', { class: 'small tip' }, '배경이 단순하고 주인공이 크게 나온 사진일수록 예쁘게 나와요'),
         holeNote(), el('p', { class: 'small' }, '사진은 이 휴대폰 안에서만 쓰여요. 주문하지 않으면 공방으로 보내지 않아요.'));
       setActions([
         { label: '사진 없이 그리기', kind: 'light', on: () => { state.guide = null; go(4); } },
@@ -310,6 +311,7 @@ const photoStep = (() => {
         el('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!state.crop), on: () => { if (!$('mirrorTip').hidden) tipDone(); cropping = true; lasso = null; tone(600, 700, 0.06, 0.1); show(); } },
           state.crop ? '주인공 다시 오리기' : '주인공만 오리기')),
       mirrorNote(),
+      el('p', { class: 'small' }, '큼직하고 단순한 그림일수록 예쁘게 나와요'),
       state.guideShow ? colorChips() : null,
       state.guideShow ? detailSlider() : null,
       holeNote());
@@ -973,11 +975,12 @@ function go(n) {
   const cur = steps[state.step - 1];
   if (cur && cur.leave) cur.leave();
   closeSheet(); setTools();
+  if (n === 6 && !punchOn()) n = 7;   // 펀치니들을 꺼 두면 5번 다음 바로 7번 본드로
   state.step = clamp(n, 1, steps.length);
   if (state.step > 1 && !state.product) state.step = 1;
   resetZoom();   // 단계가 바뀌면 전체 보기로
   $('stepName').textContent = STEP_NAMES[state.step - 1];
-  $('stepNo').textContent = `${state.step}/10`;
+  $('stepNo').textContent = stepLabel(state.step);
   layout();
   steps[state.step - 1].enter();
   saveDraft();

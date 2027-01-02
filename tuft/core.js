@@ -10,6 +10,12 @@ const YARN = CONFIG.yarns;
 const STEP_NAMES = ['만들 것 고르기', '원단 걸기', '사진 넣기', '스케치', '터프팅 건',
   '펀치니들', '본드 바르기', '길이 조절', '마감하기', '완성·주문'];
 
+// 6번 펀치니들 단계를 쓰는지 (tuft/config.js의 features.punch)
+const punchOn = () => !!(CONFIG.features && CONFIG.features.punch === true);
+// 손님에게 보이는 단계 번호: 꺼진 단계는 빼고 순서대로 (속 번호 state.step은 1~10 그대로)
+const shownSteps = () => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(n => n !== 6 || punchOn());
+const stepLabel = n => { const list = shownSteps(), i = list.indexOf(n); return `${i < 0 ? list.filter(m => m < n).length : i + 1}/${list.length}`; };
+
 function freshState() {
   return {
     v: 3, step: 1, product: null,
@@ -158,7 +164,7 @@ function priceParts() {
   const P = CONFIG.price, extra = Math.max(0, state.slots.length - CONFIG.baseColors);
   const parts = [{ label: product().name, value: P[state.product || 'frame'] }];
   if (extra) parts.push({ label: `실 색 추가 ${extra}개`, value: extra * P.extraColor });
-  if (state.punch) parts.push({ label: '펀치니들 포인트', value: P.punch });
+  if (state.punch && punchOn()) parts.push({ label: '펀치니들 포인트', value: P.punch });
   return parts;
 }
 const priceTotal = () => priceParts().reduce((a, p) => a + p.value, 0);
@@ -212,6 +218,7 @@ function loadDraft() {
     // 예전 자동 밑그림 선(sketchAuto)은 버리고, 직접 그린 선만 이어 씀
     s.sketch = (d.sketchAuto === true ? [] : Array.isArray(d.sketch) ? d.sketch : []).filter(t => Array.isArray(t) && t.length >= 4 && t.length % 2 === 0 && t.every(Number.isFinite)).slice(0, 300).map(shift);
     if (move && s.step > 9) s.step = 9;   // 바깥 둘레를 아직 안 오렸으니 마감부터
+    if (!punchOn()) s.dots = [];   // 펀치니들을 꺼 두면 예전에 찍은 고리도 쓰지 않음
     s.hasPhoto = !!d.hasPhoto; s.punch = s.dots.length > 0; s.room = clamp(d.room | 0, 0, 2);
     s.mirrorTip = d.mirrorTip === true;
     s.sketchTip = d.sketchTip === true;

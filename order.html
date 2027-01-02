@@ -34,8 +34,8 @@
       [CONFIG.products.mirror.name, won(P.mirror)],
       [CONFIG.products.frame.name, won(P.frame)],
       [`실 색 ${CONFIG.baseColors + 1}번째부터 (최대 ${CONFIG.maxColors}색)`, `색마다 +${won(P.extraColor)}`],
-      ['펀치니들 포인트', `+${won(P.punch)}`]
-    ];
+      CONFIG.features && CONFIG.features.punch ? ['펀치니들 포인트', `+${won(P.punch)}`] : null   // 펀치니들 단계를 켰을 때만
+    ].filter(Boolean);
     const list = document.getElementById('prices');
     for (const [k, v] of rows) {
       const dt = document.createElement('dt'), dd = document.createElement('dd');

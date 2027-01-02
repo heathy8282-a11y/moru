@@ -142,6 +142,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .detail-pick { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; color: var(--text-3); }
 .detail-pick input { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent); }
 .small.tip { color: var(--accent); font-weight: 700; }
+.big-tip { margin: 2px 0 6px; font-size: 16px; font-weight: 900; line-height: 1.45; text-align: center; color: var(--accent); }
 .chip.tool { min-height: 48px; padding: 0 18px; font-size: 15px; font-weight: 700; }
 .chip.tool small { color: var(--text-3); font-weight: 400; }
 

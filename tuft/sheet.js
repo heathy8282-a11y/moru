@@ -357,6 +357,7 @@ function lengthNote(grid) {
 }
 
 function punchNote() {
+  if (!punchOn()) return null;   // 펀치니들을 꺼 두면 메모 줄도 없음
   const dots = keptDots();
   if (!dots.length) return state.dots.length ? '펀치니들: 찍은 고리가 모두 잘라 내는 곳(구멍 안이나 바깥 둘레 밖)이라 없음' : '펀치니들: 없음';
   const used = [...new Set(dots.map(d => d[2]))].map(i => `실 ${YARN[i].no} ${YARN[i].name}`);
