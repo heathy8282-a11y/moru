@@ -1,0 +1,66 @@
+/* 공방 이야기 (story.html)
+   홈페이지 규칙 그대로: 크림·짙은 갈색·흙색, 모서리 작게, 그림자 없음, 왼쪽 정렬.
+   명조는 제목과 마지막 두 줄에만. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root {
+  --cream: #f7f1e6; --ink: #2f241c; --accent: #b5532f;
+  --ink-soft: rgba(47, 36, 28, .62); --line: rgba(47, 36, 28, .16);
+  --sans: "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --serif: "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
+}
+body { margin: 0; color: var(--ink); background: var(--cream); font-family: var(--sans); word-break: keep-all; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+/* 글 한 단: 한 줄은 34자 안팎, 사진 1번은 컴퓨터에서 글 오른쪽 빈자리에 */
+.story { padding: 96px max(24px, env(safe-area-inset-right)) 120px max(clamp(24px, 6vw, 96px), env(safe-area-inset-left)); }
+.story article { max-width: calc(34em + 360px); font-size: 17px; }
+.story h1, .story p { max-width: 34em; }
+.story h1 { margin: 0 0 1.6em; font-family: var(--serif); font-size: 34px; font-weight: 500; line-height: 1.4; letter-spacing: -.01em; }
+.story p { margin: 0 0 2.2em; line-height: 1.9; }
+.story .closing { margin-top: 3em; font-family: var(--serif); font-size: 22px; font-weight: 500; line-height: 1.8; }
+.story .sign { margin: 0 0 3em; font-size: 12px; letter-spacing: .3em; color: var(--ink-soft); }
+
+/* 사진 자리: assets/story-1.jpg, story-2.jpg가 없으면 점선 네모 */
+.photo { margin: 0 0 2.6em; }
+.photo img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.photo .slot { display: none; }
+.photo.empty .slot {
+  display: grid; place-items: center; aspect-ratio: 4 / 3;
+  border: 1px dashed rgba(47, 36, 28, .35); border-radius: 4px;
+  font-size: 13px; color: var(--ink-soft);
+}
+.photo figcaption { margin-top: 8px; font-size: 14px; color: var(--ink-soft); }
+.photo figcaption:empty { display: none; }
+.photo.wide { max-width: 34em; }
+@media (min-width: 1000px) {
+  .photo.side { float: right; width: 300px; margin: -10em 0 2em 0; }
+}
+
+/* 메인 버튼 (크림 바탕이라 갈색 알약) */
+.pill {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 28px;
+  border-radius: 999px; background: var(--ink); color: var(--cream);
+  font-size: 17px; font-weight: 700; text-decoration: none; touch-action: manipulation;
+}
+.pill:hover { background: var(--accent); }
+
+/* 맨 아래 (첫 화면과 같음) */
+.site-foot {
+  padding: 48px max(24px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 48px) max(clamp(24px, 6vw, 96px), env(safe-area-inset-left));
+  background: var(--ink); color: var(--cream); font-size: 15px; line-height: 1.75;
+}
+.site-foot strong { font-size: 17px; font-weight: 700; }
+.site-foot p { margin: 6px 0 0; opacity: .85; }
+.site-foot a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; }
+
+/* 흔한 문구 확인용 (?check) */
+.copy-check [data-copy-check] { background: #ffe45c; color: #2f241c; }
+
+@media (max-width: 760px) {
+  .story { padding: 56px max(24px, env(safe-area-inset-right)) 80px max(24px, env(safe-area-inset-left)); }
+  .story article { font-size: 16px; }
+  .story h1 { font-size: 28px; }
+  .story .closing { font-size: 20px; }
+  .pill { display: flex; justify-content: center; }
+}

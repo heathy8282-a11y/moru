@@ -1,5 +1,5 @@
 'use strict';
-/* ===== 이불속공방 상단 메뉴 (첫 화면, 이용 안내, 준비 중 화면이 같이 씀) =====
+/* ===== 제로공방 상단 메뉴 (첫 화면, 공방 이야기, 이용 안내, 준비 중 화면이 같이 씀) =====
    화면에는 <div id="siteHeader" data-current="이름"></div> 한 줄만 두고 이 파일을 불러요.
    맨 위 안내 띠 문구는 tuft/config.js의 notice 한 줄에서 바꿔요.
    메뉴 이름과 주소는 아래 SITE_MENU에서 바꿔요. */
@@ -7,7 +7,7 @@ const SITE_MENU = {
   home: { name: '홈', href: 'index.html' },
   // 글자 메뉴 줄 (휴대폰에서도 한 줄, 넘치면 옆으로 밀기)
   tabs: [
-    { id: 'story', name: '공방 이야기', href: 'soon.html?p=story' },
+    { id: 'story', name: '공방 이야기', href: 'story.html' },
     { id: 'make', name: '만들기', href: 'make.html' },
     { id: 'gallery', name: '갤러리', href: 'soon.html?p=gallery' },
     { id: 'help', name: '고객센터', href: 'order.html' }
@@ -64,7 +64,7 @@ function cartCount() { return 0; }
 <div class="sh-sentinel" aria-hidden="true"></div>
 <header class="sh-bar" id="shBar">
   <button type="button" class="sh-icon" id="shMenu" aria-label="전체 메뉴 열기" aria-expanded="false" aria-controls="shDrawer">${I.menu}</button>
-  <a class="sh-logo" href="${esc(SITE_MENU.home.href)}">이불속공방</a>
+  <a class="sh-logo" href="${esc(SITE_MENU.home.href)}" aria-label="제로공방 첫 화면"><span class="sh-name">제로공방</span><span class="sh-en" aria-hidden="true">ZERO WORKSHOP</span></a>
   <div class="sh-right">
     <button type="button" class="sh-icon" id="shSearchBtn" aria-label="검색" aria-expanded="false" aria-controls="shSearch">${I.search}</button>
     <a class="sh-icon sh-cart" href="${esc(SITE_MENU.cart)}" aria-label="장바구니 ${count}개"${cur('cart')}>${I.cart}<span class="sh-badge" aria-hidden="true">${count > 99 ? '99+' : count}</span></a>
@@ -81,7 +81,7 @@ function cartCount() { return 0; }
 <div class="sh-dim" id="shDim" hidden></div>
 <aside class="sh-drawer" id="shDrawer" role="dialog" aria-modal="true" aria-label="전체 메뉴" hidden>
   <div class="sh-drawer-head">
-    <a class="sh-logo" href="${esc(SITE_MENU.home.href)}">이불속공방</a>
+    <a class="sh-logo" href="${esc(SITE_MENU.home.href)}" aria-label="제로공방 첫 화면"><span class="sh-name">제로공방</span><span class="sh-en" aria-hidden="true">ZERO WORKSHOP</span></a>
     <button type="button" class="sh-icon" id="shDrawerClose" aria-label="전체 메뉴 닫기">${I.close}</button>
   </div>
   <ul class="sh-list">

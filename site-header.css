@@ -1,4 +1,4 @@
-/* ===== 이불속공방 상단 메뉴 (site-header.js가 만듦) =====
+/* ===== 제로공방 상단 메뉴 (site-header.js가 만듦) =====
    안내 띠(짙은 갈색) → 로고 줄(크림, 스크롤하면 위에 작게 붙음) → 글자 메뉴 줄(크림)
    색은 크림·짙은 갈색·흙색 세 가지만. 모서리 작게, 그림자 대신 1px 선. */
 :root {
@@ -34,6 +34,10 @@ html.sh-lock, html.sh-lock body { overflow: hidden; }
   color: var(--sh-ink); text-decoration: none; white-space: nowrap;
 }
 .sh-bar.stuck .sh-logo { font-size: 19px; }
+/* 로고: 크게 "제로공방", 아래 아주 작게 자간 넓은 "ZERO WORKSHOP" (작아지면 영문은 숨김) */
+.sh-logo { flex-direction: column; justify-content: center; line-height: 1.15; }
+.sh-en { display: block; margin-top: 3px; font-size: 9px; font-weight: 500; letter-spacing: .32em; margin-right: -.32em; opacity: .7; }
+.sh-bar.stuck .sh-en { display: none; }
 .sh-right { justify-self: end; display: flex; align-items: center; }
 .sh-icon {
   position: relative; display: grid; place-items: center; width: 46px; height: 46px; padding: 0;
@@ -95,7 +99,7 @@ html.sh-lock, html.sh-lock body { overflow: hidden; }
 }
 .sh-drawer.open { transform: translateX(0); }
 .sh-drawer-head { display: flex; align-items: center; justify-content: space-between; min-height: 56px; margin-bottom: 8px; }
-.sh-drawer-head .sh-logo { font-size: 20px; padding: 0; }
+.sh-drawer-head .sh-logo { font-size: 20px; padding: 0; align-items: flex-start; }
 .sh-drawer-head .sh-icon { margin-right: -10px; }
 .sh-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--sh-line); }
 .sh-list a {
@@ -118,6 +122,7 @@ html.sh-lock, html.sh-lock body { overflow: hidden; }
   .sh-bar { padding: 0 max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); }
   .sh-bar.stuck { height: 54px; margin-bottom: calc(var(--sh-bar) - 54px); }
   .sh-logo { font-size: 25px; }
+  .sh-en { font-size: 10px; }
   .sh-bar.stuck .sh-logo { font-size: 21px; }
   .sh-notice p, .sh-tabs ul { padding-left: max(clamp(24px, 6vw, 96px), env(safe-area-inset-left)); }
   .sh-tabs ul { gap: 20px; }

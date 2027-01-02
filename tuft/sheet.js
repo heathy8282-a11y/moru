@@ -161,7 +161,7 @@ function workOrder() {
   c.fillStyle = '#2e2924'; c.font = font(44, 700); c.fillText('작업 지시서', 60, 86);
   c.font = font(24); c.fillStyle = '#6b6055';
   const d = new Date();
-  c.fillText(`이불속공방 · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, 60, 126);
+  c.fillText(`제로공방 · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, 60, 126);
   c.fillStyle = '#2e2924'; c.font = font(28, 700);
   const hs = isMirror() ? holeSize(edge) : null, os = isMirror() ? outerSize(outer) : null;
   const size = isMirror() ? `거울 지름 ${product().glass}cm · 가장 넓은 폭 ${os.width}cm · 구멍 지름 약 ${hs.avg}cm` : `${product().size}cm 정사각 · 소나무색 원목 액자`;
