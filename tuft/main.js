@@ -5,14 +5,23 @@ function point(e) {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 // 손가락은 확대 기능(zoom.js)을 거쳐 단계로 감: 한 손가락은 작업, 두 손가락은 확대·이동
+// 움직임은 바로 처리하지 않고 모아 두었다가 화면을 그리기 직전에 한 번에 넘김 (신호가 화면보다 자주 와도 계산은 한 화면에 한 번)
+// 누르기·떼기 전에는 모아 둔 움직임을 먼저 처리해서 순서가 바뀌지 않게 함
+const moves = [];
+function flushMoves() {
+  if (!moves.length) return;
+  const list = moves.splice(0);
+  for (const m of list) zoomInput.move(m.e, m.p);
+}
 canvas.addEventListener('pointerdown', e => {
   wakeAudio();
   canvas.setPointerCapture(e.pointerId);
+  flushMoves();
   zoomInput.down(e, point(e));
 });
-canvas.addEventListener('pointermove', e => zoomInput.move(e, point(e)));
+canvas.addEventListener('pointermove', e => moves.push({ e, p: point(e) }));
 for (const type of ['pointerup', 'pointercancel']) {
-  canvas.addEventListener(type, e => zoomInput.up(e, point(e)));
+  canvas.addEventListener(type, e => { flushMoves(); zoomInput.up(e, point(e)); });
 }
 document.addEventListener('pointerdown', wakeAudio, { once: true });
 
@@ -48,6 +57,7 @@ new ResizeObserver(() => {
 let prev = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now; time += dt;
+  flushMoves();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);   // 바탕은 CSS(흐린 공방 사진 + 크림 작업판)
   const s = steps[state.step - 1];

@@ -59,7 +59,8 @@ function filterPoint(p, now) {
 
 // zoom.js의 send()에서 부름: 단계에 넘길 화면 좌표들 (뗄 때는 끝까지 이어 주는 점이 더 붙음)
 function aimFilter(kind, e, p) {
-  const now = performance.now();
+  // 움직임을 한 화면에 모아 처리하므로, 처리한 때가 아니라 손가락이 실제로 움직인 때로 보정 (보정 느낌이 그대로)
+  const now = e && e.timeStamp > 0 && Math.abs(performance.now() - e.timeStamp) < 1000 ? e.timeStamp : performance.now();
   if (kind === 'down') {
     aim.on = aimWanted();
     aim.lift = aim.on && aimPref.lift && e.pointerType !== 'mouse';

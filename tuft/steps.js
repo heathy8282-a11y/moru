@@ -476,6 +476,17 @@ const gunStep = (() => {
   // 도구: line 선 쏘기(0.8cm 한 줄) · wide 넓게 쏘기(3cm) · fill 영역 채우기(닫힌 곳을 지그재그로)
   let tool = 'line', job = null, holding = false;
   let pullSize = 'tongs', strands = [], pullAt = 0, pulled = 0, hintOverlap = false, overYarn = false, before = null;   // before: 쏘기 시작할 때 칸 (이미 실이 있던 곳 알아보기)
+  // 되돌리기: 이 단계에서 쏜 줄(채우기는 묶음 번호)만 최대 30번. 화면은 저장하지 않고 기록만 뺌
+  const UNDO_MAX = 30;
+  let undoList = [];
+  const remember = item => { undoList.push(item); if (undoList.length > UNDO_MAX) undoList.shift(); };
+  // 앞면 한 장을 그대로 이어 그려도 되는지 (크기가 맞고, 펀치니들 고리가 없을 때)
+  const frontFresh = () => !yarnDirty && yarnCv.width === Math.ceil(geo.B * lsc()) && !(state.dots && state.dots.length);
+  // 한 줄을 다 쏨: 이 줄이 새로 차지한 칸만 뒷면에서 지우고 그 줄의 실땀을 다시 찍음
+  function finishBack(st) {
+    if (backDirty || !before || backCv.width !== Math.ceil(geo.B * lsc())) { backDirty = true; return; }
+    redrawBackStroke(backCv.getContext('2d'), geo.k * lsc(), st, before, ownMap());
+  }
   const TOOLS = [
     ['line', '선 쏘기', '<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M5 22C11 10 20 24 27 10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>'],
     ['wide', '넓게 쏘기', '<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M6 20C12 10 20 22 26 12" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" opacity=".9"/></svg>'],
@@ -559,7 +570,7 @@ const gunStep = (() => {
       state.sketch.length ? el('p', { class: 'small' }, '스케치 선은 참고용이에요. 실제로 쏜 색과 자리대로 만들어요') : null);
     setTools(toolBar());
     setActions([
-      { label: '되돌리기', kind: 'light', disabled: !state.strokes.length, on: undo },
+      { label: '되돌리기', kind: 'light', disabled: !undoList.length, on: undo },
       { label: '뒤집어서 확인하기', on: finish }
     ]);
   }
@@ -592,7 +603,7 @@ const gunStep = (() => {
         type: 'button', class: 'btn light', on: () => {
           state.slots.splice(slot, 1);
           for (const st of state.strokes) if (st.s > slot) st.s--;
-          cur = Math.min(cur, state.slots.length - 1); closeSheet(); yarnDirty = backDirty = true; saveDraft(); show('실 칸을 뺐어요');
+          bumpStrokes(); cur = Math.min(cur, state.slots.length - 1); closeSheet(); yarnDirty = backDirty = true; saveDraft(); show('실 칸을 뺐어요');
         }
       }, '이 실 칸 빼기'));
     }
@@ -600,11 +611,21 @@ const gunStep = (() => {
   }
   function undo() {
     job = null; holding = false; gunPos = null; gunSound.stop();
-    const st = state.strokes.pop();
-    if (st && Number.isInteger(st.g)) state.strokes = state.strokes.filter(o => o.g !== st.g);   // 영역 채우기는 한 번에
-    state.shave = null; state.cut = null; state.outer = null; yarnDirty = backDirty = true; saveDraft();
+    // 영역 채우기는 묶음째 한 번에. 아무것도 안 쏘고 멈춘 채우기처럼 뺄 게 없는 기록은 건너뜀
+    let item, group = false;
+    for (;;) {
+      item = undoList.pop();
+      if (item === undefined) { show(); return; }
+      group = typeof item === 'number';
+      const n = state.strokes.length;
+      state.strokes = state.strokes.filter(o => group ? o.g !== item : o !== item);
+      if (state.strokes.length !== n) break;
+    }
+    bumpStrokes();
+    state.shave = null; state.cut = null; state.outer = null; yarnDirty = backDirty = true; saveSoon();
     tone(500, 300, 0.1, 0.12);
-    show(!st ? '' : isPull(st) ? '뽑은 실을 다시 넣었어요' : Number.isInteger(st.g) ? '방금 채운 곳을 뺐어요' : '마지막 줄을 뺐어요');
+    const left = undoList.length ? '' : ` (되돌리기는 ${UNDO_MAX}번까지예요)`;
+    show((!group && isPull(item) ? '뽑은 실을 다시 넣었어요' : group ? '방금 채운 곳을 뺐어요' : '마지막 줄을 뺐어요') + left);
   }
   function emptyNeeded() {
     const N = boardN(), g = computeGrid(), out = [];
@@ -637,7 +658,7 @@ const gunStep = (() => {
       used.forEach((u, i) => { map[i] = u ? n++ : -1; });
       state.slots = state.slots.filter((_, i) => used[i]);
       for (const st of state.strokes) if (!isPull(st) && st.s >= 0) st.s = map[st.s];
-      cur = 0; yarnDirty = backDirty = true;
+      bumpStrokes(); cur = 0; yarnDirty = backDirty = true;
     }
     yarnDirty = true;
     startFlip(() => { phase = 'front'; chime([523, 659, 784]); show(); });
@@ -648,13 +669,13 @@ const gunStep = (() => {
     const pp = live.p, n = pp.length;
     if (n && Math.hypot(pp[n - 2] - x, pp[n - 1] - y) < 0.15) return false;
     const c = backLayer().getContext('2d'), k = geo.k * lsc();   // 쏘는 쪽은 뒷면 (그림을 먼저 맞춰 둠)
-    const own = ownMap();               // 점을 더하기 전 칸
+    const own = ownMap();               // 칸 표는 점 하나에 한 번만 가져옴 (아래에서 같은 표를 씀)
     pp.push(x, y);
     const idx = Math.max(0, pp.length / 2 - 2), fresh = claimLive(own, live, idx);
     if (isPull(live)) { pullCells(c, k, fresh); return true; }
-    stampBackLive(c, k, live, idx, before, ownMap());
+    stampBackLive(c, k, live, idx, before, own);
     // 앞면도 새 구간의 땀만 한 장에 더함. 한 장이 낡았거나(크기 바뀜 등) 펀치니들 고리가 있으면 나중에 전체를 다시 그림
-    if (!yarnDirty && yarnCv.width === Math.ceil(geo.B * lsc()) && !(state.dots && state.dots.length)) stampFrontLive(yarnCv.getContext('2d'), k, live, idx, before, ownMap());
+    if (frontFresh()) { stampFrontLive(yarnCv.getContext('2d'), k, live, idx, before, own); pv.dirty = true; }
     else yarnDirty = true;
     // 손가락이 지나간 길(직전 점 → 지금 점) 가운데가 쏘기 전부터 실이 있던 곳이면 겹친 것
     const M = boardN() * SUB, px = pp[pp.length - 4] ?? x, py = pp[pp.length - 3] ?? y;
@@ -681,7 +702,9 @@ const gunStep = (() => {
   function pullCells(c, k, freed) {
     if (!freed.length) return;
     clearBackCells(c, k, freed);
-    yarnDirty = true; pulled += freed.length / 2;
+    // 앞면은 뽑은 칸만 지워 둠 (미리보기 창용). 털 퍼짐까지 정확한 모양은 손을 뗄 때 한 번에 다시 그림
+    if (frontFresh()) { clearBackCells(yarnCv.getContext('2d'), k, freed); pv.dirty = true; } else yarnDirty = true;
+    pulled += freed.length / 2;
     const M = boardN() * SUB, now = performance.now();
     const want = Math.min(40 - strands.length, Math.ceil(freed.length / 2 / 6));
     for (let t = 0; t < want; t++) {
@@ -725,7 +748,9 @@ const gunStep = (() => {
   /* ----- 쏘는 동안 앞면 미리보기 창 -----
      화면 구석에 작게: 뒤에서 쏜 실이 앞면에서 털로 어떻게 풍성해지는지 바로 보임
      건 끝이나 손가락이 다가가면 다른 구석으로 피함 */
-  const preview = { a: 0, until: 0, x: -1, y: 0, fullAt: 0 };
+  const preview = { a: 0, until: 0, x: -1, y: 0 };
+  // 미리보기 창은 작은 한 장(pv.cv)에 1초에 4번만 새로 그리고, 화면마다 그 장을 붙이기만 함
+  const pv = { cv: document.createElement('canvas'), at: 0, dirty: true, S: 0 };
   function drawPreview(dt) {
     const now = performance.now(), busy = !!live || holding;
     if (busy) preview.until = now + 1200;
@@ -741,28 +766,35 @@ const gunStep = (() => {
     const want = near(spots[0]) && !near(spots[1]) ? spots[1] : spots[0];
     if (preview.x < 0) { preview.x = want.x; preview.y = want.y; }
     else { const f = Math.min(1, dt * 10); preview.x += (want.x - preview.x) * f; preview.y += (want.y - preview.y) * f; }
-    // 앞면 한 장: 전체를 다시 그려야 할 때(실 뽑기 등)는 쏘는 동안 0.3초에 한 번만
-    let layer = yarnCv;
-    if (!yarnDirty || !busy || now - preview.fullAt >= 300) { if (yarnDirty) preview.fullAt = now; layer = yarnLayer(); }
-    const x = preview.x, y = preview.y;
+    if (pv.S !== S) { pv.S = S; pv.dirty = true; }
+    if ((pv.dirty || yarnDirty) && now - pv.at >= 250) { pv.at = now; pv.dirty = false; paintPreview(S, box); }
+    const x = preview.x, y = preview.y, m = 12;
     ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = preview.a;
-    ctx.shadowColor = 'rgba(46, 41, 36, .3)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
-    ctx.fillStyle = '#f6f1e6'; ctx.beginPath(); ctx.roundRect(x, y, box.w, box.h, 10); ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.save(); ctx.beginPath(); ctx.roundRect(x + 4, y + 4, S, S, 7); ctx.clip();
-    drawFabric(ctx, x + 4, y + 4, S, S, S / boardN());
-    if (layer.width) ctx.drawImage(layer, x + 4, y + 4, S, S);
+    if (pv.cv.width) ctx.drawImage(pv.cv, x - m, y - m, box.w + m * 2, box.h + m * 2);
     ctx.restore();
-    ctx.font = '700 11px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#3a342e'; ctx.fillText('앞면 미리보기', x + box.w / 2, y + S + 15);
-    ctx.restore();
+  }
+  // 작은 장에 창 전체(그림자·바탕·앞면·이름)를 그림. 앞면 한 장이 낡았으면 여기서만 다시 그림
+  function paintPreview(S, box) {
+    const layer = yarnLayer(), m = 12, c = pv.cv, s = dpr;
+    c.width = Math.ceil((box.w + m * 2) * s); c.height = Math.ceil((box.h + m * 2) * s);
+    const g = c.getContext('2d');
+    g.setTransform(s, 0, 0, s, m * s, m * s);
+    g.shadowColor = 'rgba(46, 41, 36, .3)'; g.shadowBlur = 8; g.shadowOffsetY = 2;
+    g.fillStyle = '#f6f1e6'; g.beginPath(); g.roundRect(0, 0, box.w, box.h, 10); g.fill();
+    g.shadowColor = 'transparent';
+    g.save(); g.beginPath(); g.roundRect(4, 4, S, S, 7); g.clip();
+    drawFabric(g, 4, 4, S, S, S / boardN());
+    if (layer.width) g.drawImage(layer, 4, 4, S, S);
+    g.restore();
+    g.font = '700 11px "Noto Sans KR", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#3a342e'; g.fillText('앞면 미리보기', box.w / 2, S + 15);
   }
   /* ----- 영역 채우기 ----- */
   // job: { g, s, cells(Set), rows, row, d, speed }. 손을 떼면 그 자리에서 멈추고, 같은 곳을 누르면 이어서
   function pauseFill() {
     if (holding) { holding = false; gunSound.stop(); }
-    if (live && job) { if (live.p.length < 4) state.strokes.pop(); live = null; backDirty = true; }
+    if (live && job) { if (live.p.length < 4) { state.strokes.pop(); bumpStrokes(); } else finishBack(live); live = null; }
     gunPos = null;
   }
   function startFill(cm) {
@@ -781,6 +813,7 @@ const gunStep = (() => {
     const total = rows.reduce((a, q) => a + Math.abs(q[2] - q[0]), 0);
     const g = state.strokes.reduce((m, st) => Math.max(m, Number.isInteger(st.g) ? st.g + 1 : 0), 0);
     job = { g, s: cur, cells: new Set(r.cells), rows, row: 0, d: 0, speed: total / clamp(total / 12, 2, 4) };   // 2~4초
+    remember(g);
     kept = { shave: state.shave, cut: state.cut, outer: state.outer };
     state.shave = null; state.cut = null; state.outer = null;
     return true;
@@ -799,17 +832,17 @@ const gunStep = (() => {
       addPoint({ x: x0 + job.d * dir, y: y + wob }, true);
       gunPos = { x: geo.ox + (x0 + job.d * dir) * geo.k, y: geo.oy + (y + wob) * geo.k };
       if (job.d >= L - 1e-6) {
-        if (live.p.length < 4) state.strokes.pop();
+        if (live.p.length < 4) { state.strokes.pop(); bumpStrokes(); } else finishBack(live);
         live = null; job.row++; job.d = 0;
       }
     }
     if (job.row >= job.rows.length) {   // 다 채움
-      holding = false; gunSound.stop(); gunPos = null; job = null; saveDraft();
+      holding = false; gunSound.stop(); gunPos = null; job = null; saveSoon();
       chime([523, 659]); show('다 채웠어요! 다른 곳도 꾹 눌러 채울 수 있어요');
     }
   }
   return {
-    enter() { ensureGuide(); startSlots(); cur = clamp(cur, 0, state.slots.length - 1); warned = false; phase = 'shoot'; flipT = -1; show(); },
+    enter() { ensureGuide(); startSlots(); cur = clamp(cur, 0, state.slots.length - 1); warned = false; phase = 'shoot'; flipT = -1; undoList = []; pv.dirty = true; show(); },
     leave() { pauseFill(); job = null; gunSound.stop(); saveDraft(); },
     aim() { return phase === 'shoot' && flipT < 0; },   // 건 끝 띄우기·손떨림 보정 (aim.js)
     back() { return phase === 'shoot' && flipT < 0; },  // 뒷면: 손가락 자리를 좌우 뒤집어 받음 (zoom.js)
@@ -817,7 +850,7 @@ const gunStep = (() => {
       if (live || holding || phase !== 'shoot' || flipT >= 0) return;
       if (tool === 'fill') {
         if (!startFill(toCm(p))) return;
-        holding = true; overYarn = false; before = ownMap().slice(); gunSound.start(); gunSound.speed(0.75); buzz(20);
+        holding = true; overYarn = false; before = ownMap().slice(); holdSave(); gunSound.start(); gunSound.speed(0.75); buzz(20);
         if (job) show('드르륵… 손을 떼면 멈추고, 다시 누르면 이어서 채워요');
         return;
       }
@@ -826,6 +859,7 @@ const gunStep = (() => {
       if (tool === 'pull') live = { x: 1, p: [], w: PULL_W[pullSize] };
       else { live = { s: cur, p: [] }; if (tool === 'wide') live.w = WIDE_W; }
       state.strokes.push(live); state.shave = null; state.cut = null; state.outer = null;   // 털이 바뀌면 길이 조절과 오리기는 다시
+      bumpStrokes(); holdSave();
       gunPos = p; last = p; lastT = performance.now(); pulled = 0; overYarn = false; before = ownMap().slice();
       if (tool !== 'pull') { gunSound.start(); buzz(20); }
       addPoint(toCm(p));
@@ -839,23 +873,24 @@ const gunStep = (() => {
       if (addPoint(toCm(p)) && !isPull(live) && !overYarn && now > buzzAt) { buzz(12); buzzAt = now + 90; }
     },
     up() {
-      if (holding) { pauseFill(); saveDraft(); if (job) show('멈췄어요. 같은 곳을 다시 꾹 누르면 이어서 채워요'); return; }
+      if (holding) { pauseFill(); saveSoon(); if (job) show('멈췄어요. 같은 곳을 다시 꾹 누르면 이어서 채워요'); return; }
       if (!live) return;
       if (isPull(live)) {
         const any = pulled > 0;
-        if (!any) { state.strokes.pop(); if (kept) Object.assign(state, kept); }
-        live = null; gunPos = null; saveDraft();
+        if (!any) { state.strokes.pop(); bumpStrokes(); if (kept) Object.assign(state, kept); }
+        else { remember(live); yarnDirty = true; }   // 뽑은 자리 둘레 털 퍼짐까지 앞면을 한 번 다시 그림
+        live = null; gunPos = null; saveSoon();
         show(any ? '실을 쭉 뽑았어요. 뽑은 자리는 다시 쏠 수 있어요' : '여기는 뽑을 실이 없어요. 실이 박힌 곳을 문질러요');
         return;
       }
-      if (live.p.length < 2) state.strokes.pop();
-      live = null; gunPos = null; gunSound.stop(); saveDraft(); show();
-      backDirty = true;   // 줄 끝 둥근 부분까지 차지한 칸대로 뒷면을 한 번 다시 그림
+      if (live.p.length < 2) { state.strokes.pop(); bumpStrokes(); }
+      else { remember(live); finishBack(live); }   // 줄 끝 둥근 부분까지: 이 줄이 차지한 칸만 뒷면을 다시 그림 (전체는 안 그림)
+      live = null; gunPos = null; gunSound.stop(); saveSoon(); show();
     },
     cancel() {   // 두 번째 손가락이 닿음: 방금 쏜 한 줄은 없던 일로 (채우기는 멈추기만)
       if (holding) { pauseFill(); return; }
       if (!live) return;
-      if (state.strokes[state.strokes.length - 1] === live) state.strokes.pop();
+      if (state.strokes[state.strokes.length - 1] === live) { state.strokes.pop(); bumpStrokes(); }
       if (kept) Object.assign(state, kept);
       live = null; gunPos = null; kept = null; gunSound.stop(); yarnDirty = backDirty = true;
     },
@@ -987,7 +1022,7 @@ function go(n) {
   $('work').scrollTop = 0;
 }
 function restart() {
-  clearDraft(); state = freshState(); photoImg = null; yarnDirty = backDirty = true;
+  clearDraft(); state = freshState(); bumpStrokes(); photoImg = null; yarnDirty = backDirty = true;
   steps.forEach(s => { s.art = null; s.scene = null; });
   go(1);
 }

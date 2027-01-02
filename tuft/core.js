@@ -116,30 +116,30 @@ function claimStroke(own, st) {
   const n = st.p.length / 2;
   for (let i = 0; i < Math.max(1, n - 1); i++) claimSegment(own, st, i);
 }
-// 획이 바뀌었는지 알아보는 값 (점 하나만 바뀌어도 달라짐)
+// 획이 바뀌었는지 알아보는 값: 획을 바꾸는 곳마다 bumpStrokes()로 번호를 올림
+// (예전에는 점을 전부 훑어서 만들었는데, 원단이 가득 차면 점 하나 찍을 때마다 몇 ms씩 걸려 렉의 주원인이었음)
+// 안전장치로 획 수·마지막 획 점 수도 같이 봄 → 번호를 빠뜨린 곳이 있어도 점을 더하거나 줄을 빼면 바로 알아챔
+let strokesRev = 0;
+function bumpStrokes() { strokesRev++; }
 function strokesKey() {
-  let h = 2166136261 ^ boardN();
-  const mix = v => { h = Math.imul(h ^ Math.round(v * 10), 16777619); };
-  for (const st of state.strokes) {
-    mix(st.s ?? 99); mix(isPull(st) ? 7 : 3); mix(strokeW(st)); mix(st.p.length);
-    for (const v of st.p) mix(v);
-  }
-  return `${state.strokes.length}|${h}`;
+  const a = state.strokes, last = a[a.length - 1];
+  return `${boardN()}|${a.length}|${last ? last.p.length : 0}|${strokesRev}`;
 }
-const ownCache = { key: '', own: null, grid: null };
+const ownCache = { key: '', own: null, grid: null, arr: null };
 function ownMap() {
   const key = strokesKey();
-  if (ownCache.key !== key || !ownCache.own) {
+  if (ownCache.key !== key || ownCache.arr !== state.strokes || !ownCache.own) {
     const M = boardN() * SUB, own = new Int8Array(M * M).fill(-1);
     for (const st of state.strokes) claimStroke(own, st);
-    ownCache.own = own; ownCache.grid = null; ownCache.key = key;
+    ownCache.own = own; ownCache.grid = null; ownCache.key = key; ownCache.arr = state.strokes;
   }
   return ownCache.own;
 }
 // 쏘는 중: 점을 더하기 전에 받아 둔 칸(own)에 방금 더한 구간만 반영하고 기억 값을 맞춤
 function claimLive(own, st, idx) {
   const out = claimSegment(own, st, idx);
-  ownCache.own = own; ownCache.grid = null; ownCache.key = strokesKey();
+  bumpStrokes();
+  ownCache.own = own; ownCache.grid = null; ownCache.key = strokesKey(); ownCache.arr = state.strokes;
   return out;
 }
 /* ----- 1cm 칸 기록: 0.25cm 칸 16개 중 4개 이상을 같은 색이 차지하면 그 색 ----- */
@@ -172,9 +172,17 @@ const priceTotal = () => priceParts().reduce((a, p) => a + p.value, 0);
 /* ===== 임시 저장 (이 브라우저에만) ===== */
 const DRAFT = 'tuft-draft', PHOTO = 'tuft-photo';
 let saveNote = '';
+let saveTimer = 0;
 function saveDraft() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
   try { localStorage.setItem(DRAFT, JSON.stringify(state)); } catch (e) { saveNote = '저장 공간이 부족해서 임시 저장을 못 했어요'; }
 }
+// 쏘는 중에는 손을 떼고 1초 동안 가만히 있으면 한 번만 저장 (다시 누르면 미룸). 단계를 넘기거나 나갈 때는 바로 저장
+function saveSoon() { if (saveTimer) clearTimeout(saveTimer); saveTimer = setTimeout(saveDraft, 1000); }
+function holdSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = -1; } }   // 누르는 동안: 기다리던 저장은 뗀 뒤로
+function saveNow() { if (saveTimer) saveDraft(); }
+window.addEventListener('pagehide', saveNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 function savePhoto(dataUrl) {
   try { localStorage.setItem(PHOTO, dataUrl); return true; }
   catch (e) { try { localStorage.removeItem(PHOTO); } catch (e2) { /* 무시 */ } return false; }
@@ -222,6 +230,7 @@ function loadDraft() {
     s.hasPhoto = !!d.hasPhoto; s.punch = s.dots.length > 0; s.room = clamp(d.room | 0, 0, 2);
     s.mirrorTip = d.mirrorTip === true;
     s.sketchTip = d.sketchTip === true;
+    bumpStrokes();
     return s;
   } catch (e) { return null; }
 }
