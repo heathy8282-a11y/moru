@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2b1d14">
+<meta name="theme-color" content="#3b2a1f">
 <title>준비 중 · 이불속공방</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="site-header.css">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
+<div id="siteHeader" data-current=""></div>
 <main class="page">
-  <a class="back" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>첫 화면으로</a>
   <section class="patch soon">
     <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="#f6e2d0"/><path d="M30 64V40a18 18 0 0 1 36 0v24" fill="none" stroke="#b7834f" stroke-width="5" stroke-linecap="round"/><path d="M24 64h48" stroke="#3b2a1f" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="40" r="6" fill="#a9c46a"/></svg>
     <h1 id="title">아직 준비하고 있어요</h1>
@@ -26,14 +27,17 @@
   'use strict';
   // soon.html?p=gallery 처럼 어떤 메뉴에서 왔는지 보여 줌 (정해 둔 이름만)
   (() => {
-    const names = { gallery: '갤러리', mypage: '마이페이지', cart: '장바구니', instagram: '인스타그램' };
-    const name = names[new URLSearchParams(location.search).get('p')];
+    const names = { story: '공방 이야기', gallery: '갤러리', mypage: '마이페이지', orders: '주문 조회', cart: '장바구니', instagram: '인스타그램' };
+    const key = new URLSearchParams(location.search).get('p'), name = names[key];
     if (!name) return;
+    document.getElementById('siteHeader').dataset.current = key;   // 상단 메뉴에서 지금 메뉴 표시
     document.title = `${name} 준비 중 · 이불속공방`;
     const josa = (name.charCodeAt(name.length - 1) - 0xAC00) % 28 ? '은' : '는';   // 받침 있으면 '은'
     document.getElementById('title').textContent = `${name}${josa} 준비 중이에요`;
     document.getElementById('what').textContent = name === '인스타그램' ? '공방 인스타그램 주소는 곧 알려 드릴게요.' : `${name} 페이지는 곧 열려요.`;
   })();
 </script>
+<script src="tuft/config.js"></script>
+<script src="site-header.js"></script>
 </body>
 </html>

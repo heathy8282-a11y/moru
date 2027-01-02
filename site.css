@@ -28,21 +28,9 @@ a { color: inherit; }
 
 .page {
   max-width: 480px; margin: 0 auto;
-  padding: calc(env(safe-area-inset-top) + 18px) max(20px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 32px) max(20px, env(safe-area-inset-left));
+  padding: 4px max(20px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 32px) max(20px, env(safe-area-inset-left));
 }
 
-/* 맨 위 "돌아가기": 유리 알약 */
-.back {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 20px 0 14px;
-  border-radius: 999px; color: #fff; font-weight: 700; text-decoration: none;
-  background: rgba(255, 248, 238, .16); border: 1px solid rgba(255, 255, 255, .28);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .18); touch-action: manipulation;
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .back { background: rgba(46, 32, 25, .72); }
-}
-.back:active { transform: scale(.97); }
 
 /* 크게 둥근 크림 카드 */
 .patch { display: block; border-radius: 28px; background: var(--card); box-shadow: 0 12px 36px rgba(0, 0, 0, .25); }
