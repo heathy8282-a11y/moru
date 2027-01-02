@@ -35,6 +35,9 @@ const SITE_MENU = {
   }
 };
 
+// 흔한 문구 확인: 주소 뒤에 ?check를 붙여 열면 data-copy-check 문구에 노란 형광펜 (copy-check.md 참고)
+if (/[?&]check\b/.test(location.search)) document.documentElement.classList.add('copy-check');
+
 // 장바구니 개수: 아직 장바구니가 없어서 0. 나중에 여기만 바꾸면 돼요
 function cartCount() { return 0; }
 
@@ -86,7 +89,7 @@ function cartCount() { return 0; }
     ${SITE_MENU.tabs.map(m => `<li>${link(m)}</li>`).join('')}
   </ul>
   <ul class="sh-list sh-more">${SITE_MENU.more.map(m => `<li>${link(m)}</li>`).join('')}</ul>
-  <a class="sh-pill" href="make.html">공방 입장하기 <span aria-hidden="true">→</span></a>
+  <a class="sh-pill" href="make.html">공방 입장하기</a>
 </aside>`;
 
   const $ = id => document.getElementById(id);
@@ -131,7 +134,7 @@ function cartCount() { return 0; }
       drawer.classList.add('closing'); dim.classList.add('closing');
       drawer.style.transform = '';
       const done = () => { if (!drawer.classList.contains('closing')) return; drawer.hidden = dim.hidden = true; drawer.classList.remove('closing'); dim.classList.remove('closing'); };
-      setTimeout(done, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260);
+      setTimeout(done, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 210);
       if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
     }
   };

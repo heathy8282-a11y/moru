@@ -3,29 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3b2a1f">
+<meta name="theme-color" content="#f7f1e6">
 <title>주문 제작 · 이불속공방</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="site-header.css">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
 <div id="siteHeader" data-current="help"></div>
 <main class="page">
-  <section class="patch soon">
-    <svg width="120" height="120" viewBox="0 0 96 96" aria-hidden="true"><path d="M48 6c12 0 18 8 28 10s14 14 12 26 4 18-2 28-18 12-26 18-24 2-34-6S8 64 8 52 4 30 14 22 36 6 48 6z" fill="#f1b5c4"/><circle cx="48" cy="48" r="24" fill="#c9d3d8"/><path d="M38 52l16-16" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
-    <h1>주문 제작</h1>
-    <p>만들기 체험에서 직접 쏜 모양과 색 그대로 터프팅 거울이나 액자를 손으로 만들어 보내 드려요.</p>
-    <div class="sheet">
-      <h2>가격</h2>
-      <dl id="prices"></dl>
-      <p class="small-note">만들기 체험은 무료예요. 주문할 때만 결제해요.</p>
-    </div>
-    <p class="note">주문 접수는 지금 준비하고 있어요. 체험 마지막 화면에서 작업 지시서를 내려받아 두면 나중에 그대로 쓸 수 있어요.</p>
+  <h1>주문 제작</h1>
+  <p>만들기 체험에서 직접 쏜 모양과 색 그대로 터프팅 거울이나 액자를 손으로 만들어 보내 드려요.</p>
+
+  <h2>가격</h2>
+  <dl class="price-list" id="prices"></dl>
+  <p class="soft">만들기 체험은 무료예요. 주문할 때만 결제해요.</p>
+
+  <p class="memo">주문 접수는 지금 준비하고 있어요. 체험 마지막 화면에서 작업 지시서를 내려받아 두면 나중에 그대로 쓸 수 있어요.</p>
+
+  <div class="actions">
     <a class="button" href="make.html">만들기 체험 하러 가기</a>
-  </section>
+  </div>
 </main>
 <script src="tuft/config.js"></script>
 <script src="site-header.js"></script>
@@ -40,8 +40,8 @@
     ].filter(Boolean);
     const list = document.getElementById('prices');
     for (const [k, v] of rows) {
-      const dt = document.createElement('dt'), dd = document.createElement('dd');
-      dt.textContent = k; dd.textContent = v; list.append(dt, dd);
+      const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = k; dd.textContent = v; row.append(dt, dd); list.append(row);
     }
   })();
 </script>

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3b2a1f">
+<meta name="theme-color" content="#2f241c">
 <title>이불속공방 · 온라인 터프팅 공방</title>
 <meta name="description" content="사진 한 장이 포근한 작품이 되는 곳. 터프팅 건으로 직접 쏘아 만드는 나만의 거울과 액자.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <link rel="preload" as="image" href="assets/hero-mobile.jpg" media="(max-width: 760px)">
 <link rel="preload" as="image" href="assets/hero.jpg" media="(min-width: 761px)">
 <link rel="stylesheet" href="site-header.css">
@@ -19,7 +19,7 @@
 <!-- 상단 메뉴: 안내 띠 + 로고 줄 + 글자 메뉴 줄 (site-header.js가 만듦) -->
 <div id="siteHeader" data-current="home"></div>
 
-<!-- ===== 첫 화면: 공방 사진이 꽉 찬 화면 ===== -->
+<!-- ===== 첫 화면: 메뉴 아래 공방 사진이 꽉 참 ===== -->
 <section class="hero" aria-label="이불속공방 소개">
   <!-- 사진이 없거나 못 불러오면 사진을 지우고 짙은 갈색 바탕만 남김 -->
   <picture class="hero-bg">
@@ -28,84 +28,44 @@
   </picture>
 
   <div class="copy">
-    <p class="kicker">온라인 터프팅 공방</p>
-    <h1>사진 한 장이<br>포근한 작품이 되는 곳</h1>
-    <p class="sub">터프팅 건으로 직접 쏘아 만드는<br>나만의 거울과 액자</p>
-    <p class="desc">좋아하는 사진을 원단에 비추고, <br>실 색을 골라 드르륵 쏘아 보세요. <br>만든 그대로 공방에서 손으로 완성해 보내 드려요.</p>
+    <p class="kicker"><span data-copy-check>온라인 터프팅 공방</span></p>
+    <h1>사진 한 장이<br><span data-copy-check>포근한 작품이 되는 곳</span></h1>
+    <p class="sub">터프팅 건으로 직접 쏘아 만드는 <br><span data-copy-check>나만의</span> 거울과 액자</p>
+    <p class="desc">좋아하는 사진을 원단에 비추고, 실 색을 골라 드르륵 쏘아 보세요. 만든 그대로 공방에서 손으로 완성해 보내 드려요.</p>
     <a class="pill" href="make.html">공방 입장하기 <span aria-hidden="true">→</span></a>
   </div>
-
-  <div class="bottom">
-    <ul class="features glass" aria-label="이불속공방의 특징">
-      <li>
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" fill="currentColor"/><circle cx="17.5" cy="13.8" r=".9" fill="currentColor"/></svg>
-        <span>게임처럼 즐기는<br>디자인 체험</span>
-      </li>
-      <li>
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M12 8.2c1.6-1.9 4.4-.5 3.6 1.7-.6 1.6-3.6 3.6-3.6 3.6s-3-2-3.6-3.6C7.6 7.7 10.4 6.3 12 8.2z"/><path d="M8 17h8"/></svg>
-        <span>실제로 제작되는<br>나만의 작품</span>
-      </li>
-      <li>
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>
-        <span>집 앞으로<br>배송까지</span>
-      </li>
-    </ul>
-
-    <a class="work-card" href="soon.html?p=gallery">
-      <img src="assets/work-card.jpg" alt="원목 프레임에 걸린 흰 꽃 터프팅 작품" width="340" height="430" loading="lazy" onerror="this.remove()">
-      <span>새로운 디자인을 <br>만나 보세요 <span aria-hidden="true">→</span></span>
-    </a>
-  </div>
-
-  <div class="foot-row">
-    <a class="scroll" href="#below">Scroll Down <span class="arrow" aria-hidden="true"></span></a>
-    <p>손으로 만들어 집 앞까지 보내 드려요</p>
-  </div>
+  <a class="down" href="#below">아래로</a>
 </section>
 
-<!-- ===== 첫 화면 아래 ===== -->
+<!-- ===== 첫 화면 아래: 글과 사진이 흐르는 배치 ===== -->
 <main class="below" id="below">
-  <!-- 휴대폰에서만: 첫 화면에서 내려온 특징 3가지 -->
-  <ul class="features-m" aria-label="이불속공방의 특징">
-    <li><strong>게임처럼 즐기는 디자인 체험</strong><span>사진을 비추고 실 색을 골라 휴대폰으로 직접 쏘아요</span></li>
-    <li><strong>실제로 제작되는 나만의 작품</strong><span>쏜 모양과 색 그대로 공방에서 손으로 만들어요</span></li>
-    <li><strong>집 앞으로 배송까지</strong><span>완성한 거울과 액자를 포장해서 보내 드려요</span></li>
-  </ul>
+  <section class="about" aria-labelledby="aboutTitle">
+    <div class="about-text">
+      <h2 id="aboutTitle">이불속공방은</h2>
+      <p><span data-copy-check>게임처럼 즐기는 디자인 체험</span>으로 시작해요. 사진을 비추고 실 색을 골라 휴대폰으로 직접 쏘아요.</p>
+      <p>그다음은 <span data-copy-check>실제로 제작되는 나만의 작품</span>이에요. 쏜 모양과 색 그대로 공방에서 손으로 만들고, 완성한 거울과 액자를 포장해서 집 앞으로 보내 드려요.</p>
+    </div>
+    <figure class="about-photo">
+      <img src="assets/work-card.jpg" alt="원목 프레임에 걸린 흰 꽃 터프팅 작품" width="340" height="430" loading="lazy" onerror="this.closest('figure').remove()">
+      <figcaption><a href="soon.html?p=gallery"><span data-copy-check>새로운 디자인을 만나 보세요</span> (갤러리 준비 중)</a></figcaption>
+    </figure>
+  </section>
 
   <section class="how" id="how" aria-labelledby="howTitle">
-    <p class="eyebrow">HOW IT WORKS</p>
     <h2 id="howTitle">이렇게 만들어요</h2>
     <ol class="steps">
-      <li>
-        <span class="no">1</span>
-        <strong>사진 비추기</strong>
-        <p>좋아하는 사진을 올리면 빔프로젝터처럼 원단 위에 비춰 줘요.</p>
-      </li>
-      <li>
-        <span class="no">2</span>
-        <strong>터프팅 건으로 쏘기</strong>
-        <p>실 색을 고르고 손가락으로 드르륵, 털이 한 줄씩 채워져요.</p>
-      </li>
-      <li>
-        <span class="no">3</span>
-        <strong>길이 다듬고 마감하기</strong>
-        <p>가위와 바리깡으로 입체감을 주고, 거울이나 액자로 마감해요.</p>
-      </li>
-      <li>
-        <span class="no">4</span>
-        <strong>집으로 배송</strong>
-        <p>만든 그대로 공방에서 손으로 완성해서 보내 드려요.</p>
-      </li>
+      <li><span class="no">01</span><div><strong>사진 비추기</strong><p>좋아하는 사진을 올리면 빔프로젝터처럼 원단 위에 비춰 줘요.</p></div></li>
+      <li><span class="no">02</span><div><strong>터프팅 건으로 쏘기</strong><p>실 색을 고르고 손가락으로 드르륵, 털이 한 줄씩 채워져요.</p></div></li>
+      <li><span class="no">03</span><div><strong>길이 다듬고 마감하기</strong><p>가위와 바리깡으로 입체감을 주고, 거울이나 액자로 마감해요.</p></div></li>
+      <li><span class="no">04</span><div><strong>집으로 배송</strong><p>만든 그대로 공방에서 손으로 완성해서 보내 드려요.</p></div></li>
     </ol>
   </section>
 
   <section class="price" aria-labelledby="priceTitle">
-    <p class="eyebrow">PRICE</p>
     <h2 id="priceTitle">가격</h2>
-    <div class="price-cards" id="priceCards"></div>
-    <ul class="extras" id="priceExtras"></ul>
+    <dl class="price-list" id="priceList"></dl>
     <p class="note">만들기 체험은 무료예요. 주문할 때만 결제해요.</p>
-    <a class="pill dark" href="make.html">공방 입장하기 <span aria-hidden="true">→</span></a>
+    <p><a class="text-link" href="make.html">공방 입장하기</a></p>
   </section>
 </main>
 
@@ -123,19 +83,18 @@
   (() => {
     if (typeof CONFIG === 'undefined') return;
     const P = CONFIG.price, won = n => n.toLocaleString('ko-KR') + '원';
-    const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
-    const cards = document.getElementById('priceCards');
-    for (const key of ['mirror', 'frame']) {
-      const p = CONFIG.products[key], card = mk('article', 'price-card');
-      card.append(mk('h3', '', p.name), mk('p', 'amount', won(P[key])), mk('p', 'about', p.about || ''));
-      cards.append(card);
-    }
-    const extras = document.getElementById('priceExtras');
-    for (const [k, v] of [
+    const rows = [
+      [CONFIG.products.mirror.name, won(P.mirror), CONFIG.products.mirror.about],
+      [CONFIG.products.frame.name, won(P.frame), CONFIG.products.frame.about],
       [`실 색 ${CONFIG.baseColors}가지까지 기본 · ${CONFIG.baseColors + 1}번째부터 (최대 ${CONFIG.maxColors}색)`, `색마다 +${won(P.extraColor)}`],
       CONFIG.features && CONFIG.features.punch ? ['펀치니들 포인트 (선택)', `+${won(P.punch)}`] : null   // 펀치니들 단계를 켰을 때만
-    ].filter(Boolean)) {
-      const li = mk('li'); li.append(mk('span', '', k), mk('strong', '', v)); extras.append(li);
+    ].filter(Boolean);
+    const list = document.getElementById('priceList');
+    for (const [k, v, about] of rows) {
+      const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = k; dd.textContent = v;
+      if (about) { const sm = document.createElement('small'); sm.textContent = about; dt.append(sm); }
+      row.append(dt, dd); list.append(row);
     }
   })();
 </script>
